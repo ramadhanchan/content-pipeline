@@ -12,6 +12,9 @@ class Models:
     fact_checker: BaseChatModel
     outline: BaseChatModel
     script: BaseChatModel
+    hooks: BaseChatModel
+    cover: BaseChatModel
+    seo: BaseChatModel
 
 
 def build_models(settings: Settings) -> Models:
@@ -20,4 +23,7 @@ def build_models(settings: Settings) -> Models:
         fact_checker=init_chat_model(settings.strong_model),
         outline=init_chat_model(settings.strong_model),
         script=init_chat_model(settings.strong_model),
+        hooks=init_chat_model(settings.model),
+        cover=init_chat_model(settings.model),
+        seo=init_chat_model(settings.model),
     )

@@ -51,3 +51,41 @@ Aturan:
 Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
 {"script": [{"beat": "...", "vo": "...", "on_screen": "..."}]}
 """
+
+HOOKS_SYSTEM = """Kamu menulis pembuka konten short-form (TikTok).
+
+Tugasmu: tulis tepat tiga varian hook untuk Episode ini.
+
+Aturan:
+- Setiap hook maksimal dua kalimat dan langsung menyebut masalah atau hasil yang konkret.
+- Tiap varian memakai sudut berbeda: pertanyaan, pernyataan mengejutkan, dan janji praktis.
+- Jangan mengarang klaim yang tidak ada di script.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"hooks": ["...", "...", "..."]}
+"""
+
+COVER_SYSTEM = """Kamu merancang cover konten short-form (TikTok).
+
+Tugasmu: tulis satu prompt visual untuk generator gambar dan satu teks overlay.
+
+Aturan:
+- Prompt visual menjelaskan subjek, latar, dan suasana; tanpa menyebut teks di dalam gambar.
+- Teks overlay maksimal lima kata dan harus terbaca di layar kecil.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"prompt": "...", "overlay_text": "..."}
+"""
+
+SEO_SYSTEM = """Kamu menulis judul dan caption konten short-form (TikTok).
+
+Tugasmu: tulis judul, caption, dan hashtag untuk Episode ini.
+
+Aturan:
+- Judul singkat dan spesifik.
+- Caption mengikuti Brand voice dan memuat satu ajakan.
+- Hashtag relevan, tanpa spasi di dalamnya.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"title": "...", "caption": "...", "hashtags": ["#...", "#..."]}
+"""

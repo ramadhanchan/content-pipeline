@@ -4,7 +4,24 @@ from content_pipeline.service import (
     resume_episode,
     start_episode,
 )
-from tests.fakes import scripted_models
+from tests.fakes import (
+    cover_answer,
+    hooks_answer,
+    script_answer,
+    scripted_models,
+    seo_answer,
+)
+
+
+def package(**overrides) -> dict:
+    scripts = {
+        "script": [script_answer()],
+        "hooks": [hooks_answer()],
+        "cover": [cover_answer()],
+        "seo": [seo_answer()],
+    }
+    scripts.update(overrides)
+    return scripts
 
 
 def start(settings, *, brief="Topik X", **scripts):

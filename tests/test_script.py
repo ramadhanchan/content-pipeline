@@ -4,7 +4,7 @@ import pytest
 
 from content_pipeline.nodes.script import ScriptOutputError, parse_script_output
 from tests.fakes import BEATS, outline_answer, research_answer, script_answer
-from tests.helpers import resume, start
+from tests.helpers import package, resume, start
 
 RESEARCH = [research_answer("Catatan riset.")]
 
@@ -14,7 +14,7 @@ def test_script_follows_the_approved_outline(settings):
         settings,
         research=RESEARCH,
         outline=[outline_answer()],
-        script=[script_answer()],
+        **package(script=[script_answer()]),
     )
 
     view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
@@ -30,7 +30,7 @@ def test_script_uses_the_human_feedback(settings):
         settings,
         research=RESEARCH,
         outline=[outline_answer("Angle A"), outline_answer("Angle B")],
-        script=[script_answer()],
+        **package(script=[script_answer()]),
     )
     resume(
         settings, scripted, checkpointer, run.thread_id, "edit", feedback="angle terlalu umum"

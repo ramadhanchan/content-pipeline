@@ -7,7 +7,15 @@ from pydantic import PrivateAttr
 
 from content_pipeline.models import Models
 
-NODE_FIELDS = ("research", "fact_checker", "outline", "script")
+NODE_FIELDS = (
+    "research",
+    "fact_checker",
+    "outline",
+    "script",
+    "hooks",
+    "cover",
+    "seo",
+)
 
 
 class FakeToolCallingModel(GenericFakeChatModel):
@@ -83,3 +91,30 @@ def script_answer(units: list[dict] | None = None) -> AIMessage:
     return AIMessage(
         content=json_payload({"script": units if units is not None else SCRIPT_UNITS})
     )
+
+
+HOOKS = [
+    "Kenapa transkrip rapat masih manual?",
+    "Saya berhenti mencatat rapat sejak pakai ini.",
+    "Tiga langkah transkrip otomatis.",
+]
+
+
+def hooks_answer(hooks: list[str] | None = None) -> AIMessage:
+    return AIMessage(content=json_payload({"hooks": hooks or HOOKS}))
+
+
+COVER = {"prompt": "Meja kerja rapi dengan laptop terbuka.", "overlay_text": "Rapat tanpa catatan"}
+
+
+def cover_answer(cover: dict | None = None) -> AIMessage:
+    return AIMessage(content=json_payload(cover or COVER))
+
+
+def seo_answer(seo: dict | None = None) -> AIMessage:
+    payload = seo or {
+        "title": "Transkrip rapat otomatis",
+        "caption": "Coba alur ini untuk transkrip rapat.",
+        "hashtags": ["#aitools", "#produktivitas"],
+    }
+    return AIMessage(content=json_payload(payload))

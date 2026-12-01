@@ -4,11 +4,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from content_pipeline.nodes.gate import GateDecisionError
 from content_pipeline.nodes.outline import OutlineOutputError, parse_outline_output
 from content_pipeline.service import read_thread, resume_episode, start_episode
-from tests.fakes import outline_answer, research_answer, script_answer, scripted_models
-from tests.helpers import resume, start
+from tests.fakes import outline_answer, research_answer, scripted_models
+from tests.helpers import package, resume, start
 
 RESEARCH = [research_answer("Catatan riset.")]
-SCRIPT = [script_answer()]
 
 
 def test_run_stops_at_the_outline_gate(settings):
@@ -29,7 +28,7 @@ def test_run_stops_at_the_outline_gate(settings):
 
 def test_approve_moves_on_to_the_script(settings):
     run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
 
     view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
@@ -43,7 +42,7 @@ def test_approve_moves_on_to_the_script(settings):
 
 def test_reject_ends_the_episode(settings):
     run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
 
     view = resume(settings, scripted, checkpointer, run.thread_id, "reject")
@@ -59,7 +58,7 @@ def test_edit_returns_to_outline_with_the_feedback(settings):
         settings,
         research=RESEARCH,
         outline=[outline_answer("Angle A"), outline_answer("Angle B")],
-        script=SCRIPT,
+        **package(),
     )
 
     view = resume(
@@ -82,7 +81,7 @@ def test_approved_outline_keeps_the_feedback_history(settings):
         settings,
         research=RESEARCH,
         outline=[outline_answer("Angle A"), outline_answer("Angle B")],
-        script=SCRIPT,
+        **package(),
     )
     resume(settings, scripted, checkpointer, run.thread_id, "edit", feedback="pertama")
 
@@ -100,7 +99,7 @@ def test_edit_is_bounded_to_two_rounds(settings):
             outline_answer("Angle 2"),
             outline_answer("Angle 3"),
         ],
-        script=SCRIPT,
+        **package(),
     )
 
     resume(settings, scripted, checkpointer, run.thread_id, "edit", feedback="pertama")
@@ -118,7 +117,7 @@ def test_edit_is_bounded_to_two_rounds(settings):
 
 def test_edit_without_feedback_is_refused(settings):
     run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
 
     with pytest.raises(GateDecisionError):
@@ -128,7 +127,7 @@ def test_edit_without_feedback_is_refused(settings):
 def test_gate_survives_a_fresh_process(settings):
     settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     scripted = scripted_models(
-        research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
 
     with SqliteSaver.from_conn_string(str(settings.checkpoint_path)) as checkpointer:
@@ -155,7 +154,7 @@ def test_gate_survives_a_fresh_process(settings):
 
 def test_resume_without_a_pending_gate_is_a_no_op(settings):
     run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
     resume(settings, scripted, checkpointer, run.thread_id, "approve")
 
@@ -167,7 +166,7 @@ def test_resume_without_a_pending_gate_is_a_no_op(settings):
 
 def test_resume_on_a_finished_thread_is_a_no_op(settings):
     run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], script=SCRIPT
+        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
     )
     resume(settings, scripted, checkpointer, run.thread_id, "reject")
 

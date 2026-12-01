@@ -68,6 +68,7 @@ Satu CLI lokal yang menjalankan kedelapan langkah sebagai graph deterministik, d
 | `hooks` | hook | panggilan terstruktur | default | tiga varian pembuka |
 | `cover` | cover | panggilan terstruktur | default | prompt visual + teks overlay |
 | `seo` | seo | panggilan terstruktur | default | caption, hashtag, judul |
+| `checks` | checks | kode murni | — | cek deterministik atas Paket; menulis masalah blocking |
 | `qa` | qa | Deep Agent + cek deterministik | strong | laporan blocking/advisory, perbaikan gaya |
 | `finalize` | finalize | kode murni | — | menggabungkan revisi, mengekspor paket, menandai status |
 | `publish` | publish | `create_agent` + HITL middleware | default | menjalankan satu tool berdampak setelah approval |
@@ -98,7 +99,7 @@ qa_retry_count, status, publish{...}|None
 
 **Otorisasi ditegakkan di kode.** Tool publish diikat ke satu root direktori saat dibuat dan tidak menerima argumen path, sehingga path traversal tidak bisa dicoba. Tool idempoten per Thread: bila hasil publish sudah ada, ia mengembalikan hasil lama tanpa menulis ulang — inilah yang membuat "resume tidak mengulang side effect" bisa diuji. Validasi payload dilakukan di dalam tool, termasuk untuk argumen hasil `edit`. Tidak ada tool tulis-disk; ekspor markdown adalah pekerjaan kode di node finalize.
 
-**Tool.** Hanya dua: `read_brief` (mengembalikan brief yang diikat saat tool dibuat; tanpa argumen path) dan `publish_episode` (menulis hanya ke subdirektori publish milik Thread, tanpa jaringan). Cek deterministik (panjang caption, jumlah hashtag, jumlah beat, durasi) adalah fungsi kode yang dijalankan di node QA setelah agent selesai, hasilnya digabung ke `blocking_issues`. Ini deviasi sadar dari keputusan awal yang menjadikannya tool: model tidak perlu menghitung apa pun yang tetap harus dihitung ulang di kode, dan tool yang tidak dipakai harus dihapus.
+**Tool.** Hanya dua: `read_brief` (mengembalikan brief yang diikat saat tool dibuat; tanpa argumen path) dan `publish_episode` (menulis hanya ke subdirektori publish milik Thread, tanpa jaringan). Cek deterministik (panjang caption, jumlah hashtag, durasi) adalah fungsi kode yang dijalankan node `checks` tanpa model setelah `seo`, dan hasilnya ditulis ke `blocking_issues`; node `qa` nanti menambahkan temuan yang butuh penalaran. Ini deviasi sadar dari keputusan awal yang menjadikannya tool: model tidak perlu menghitung apa pun yang tetap harus dihitung ulang di kode, dan tool yang tidak dipakai harus dihapus.
 
 **Subagent dan komposisi dua arah.** Dua subagent: `fact_checker` sebagai `CompiledSubAgent` berisi subgraph LangGraph dua langkah (ekstrak klaim → klasifikasi), dan `style_editor` sebagai subagent deklaratif berisi system prompt + model strong tanpa tool. Keduanya memakai tier strong. Deskripsi keduanya action-oriented karena deskripsi itu yang dipakai supervisor memutuskan delegasi: `fact_checker` untuk memverifikasi klaim sebelum menyatakan sesuatu sebagai fakta, `style_editor` hanya untuk pelanggaran gaya, bukan masalah faktual.
 
