@@ -1,4 +1,4 @@
-from typing import Literal, TypedDict
+from typing import Literal, TypedDict, get_args
 
 Status = Literal[
     "running",
@@ -11,6 +11,7 @@ Status = Literal[
 ]
 
 ClaimStatus = Literal["didukung", "perlu_verifikasi", "bertentangan"]
+CLAIM_STATUSES: tuple[str, ...] = get_args(ClaimStatus)
 
 
 class Claim(TypedDict):

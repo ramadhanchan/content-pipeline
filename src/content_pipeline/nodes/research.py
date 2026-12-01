@@ -1,8 +1,7 @@
 import json
 from typing import Callable, cast
 
-from ..state import Claim, ClaimStatus, PipelineState
-from ..subagents import CLAIM_STATUSES
+from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
 
 
 class ResearchOutputError(RuntimeError):
@@ -27,10 +26,18 @@ def parse_research_output(content: str) -> tuple[str, list[Claim]]:
             f"Jawaban riset tidak memuat research_notes: {content[:200]!r}"
         )
 
+    raw_claims = data.get("claims", [])
+    if not isinstance(raw_claims, list):
+        raise ResearchOutputError(
+            f"Jawaban riset memuat claims yang bukan array: {content[:200]!r}"
+        )
+
     claims: list[Claim] = []
-    for item in data.get("claims", []):
+    for item in raw_claims:
         if not isinstance(item, dict):
-            continue
+            raise ResearchOutputError(
+                f"Butir claims riset bukan objek: {content[:200]!r}"
+            )
         claims.append(
             {
                 "text": str(item.get("text", "")),

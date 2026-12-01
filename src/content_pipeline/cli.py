@@ -8,7 +8,8 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from .brandvoice import BrandVoiceMissing
 from .config import ConfigError, Settings
-from .models import Models, build_models
+from .models import build_models
+from .nodes.research import ResearchOutputError
 from .service import ThreadNotFound, read_thread, start_episode
 
 
@@ -43,7 +44,7 @@ def _checkpointer(settings: Settings):
         yield saver
 
 
-def main(argv: list[str] | None = None, *, models: Models | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
@@ -53,7 +54,7 @@ def main(argv: list[str] | None = None, *, models: Models | None = None) -> int:
             with _checkpointer(settings) as checkpointer:
                 run = start_episode(
                     settings=settings,
-                    models=models or build_models(settings),
+                    models=build_models(settings),
                     checkpointer=checkpointer,
                     brief=brief,
                 )
@@ -65,6 +66,12 @@ def main(argv: list[str] | None = None, *, models: Models | None = None) -> int:
             view = read_thread(checkpointer=checkpointer, thread_id=args.thread)
         print(json.dumps(view.state, ensure_ascii=False, indent=2))
         return 0
-    except (ConfigError, BrandVoiceMissing, ThreadNotFound, OSError) as exc:
+    except (
+        ConfigError,
+        BrandVoiceMissing,
+        ThreadNotFound,
+        ResearchOutputError,
+        OSError,
+    ) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1

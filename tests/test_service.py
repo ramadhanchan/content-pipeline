@@ -5,14 +5,12 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from content_pipeline.brandvoice import BrandVoiceMissing
-from content_pipeline.models import Models
 from content_pipeline.service import ThreadNotFound, read_thread, start_episode
-from tests.fakes import research_answer, scripted
+from tests.fakes import research_answer, scripted_models
 
 
-def fake_models() -> Models:
-    model = scripted([research_answer("Catatan riset.")])
-    return Models(default=model, strong=model)
+def fake_models():
+    return scripted_models(default=[research_answer("Catatan riset.")])
 
 
 def test_run_stores_thread_that_show_can_read(settings):
@@ -20,7 +18,7 @@ def test_run_stores_thread_that_show_can_read(settings):
 
     run = start_episode(
         settings=settings,
-        models=fake_models(),
+        models=fake_models().models,
         checkpointer=checkpointer,
         brief="Cara memakai tool transkrip untuk rapat",
     )
@@ -38,7 +36,7 @@ def test_thread_survives_a_fresh_process(settings):
     with SqliteSaver.from_conn_string(str(settings.checkpoint_path)) as checkpointer:
         run = start_episode(
             settings=settings,
-            models=fake_models(),
+            models=fake_models().models,
             checkpointer=checkpointer,
             brief="Brief pertama",
         )
@@ -60,7 +58,7 @@ def test_run_requires_brand_voice_before_touching_state(settings, tmp_path):
     with pytest.raises(BrandVoiceMissing):
         start_episode(
             settings=broken,
-            models=fake_models(),
+            models=fake_models().models,
             checkpointer=InMemorySaver(),
             brief="Brief",
         )

@@ -4,15 +4,10 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
-from content_pipeline.models import Models
 from content_pipeline.nodes.research import ResearchOutputError, parse_research_output
 from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
-from content_pipeline.service import (
-    ThreadNotFound,
-    read_thread,
-    start_episode,
-)
-from tests.fakes import FakeToolCallingModel, research_answer, scripted, tool_call
+from content_pipeline.service import read_thread, start_episode
+from tests.fakes import research_answer, scripted_models, tool_call
 
 BRIEF = "Riset tool transkrip rapat"
 CLAIMS = json.dumps(["klaim A", "klaim D"])
@@ -28,49 +23,40 @@ TASK_CALL = tool_call(
     {"subagent_type": "fact_checker", "description": "Verifikasi klaim A dan D"},
     "call_task",
 )
+FINAL = research_answer(
+    "Catatan riset tentang transkrip.",
+    [
+        {"text": "klaim A", "status": "didukung", "note": "ada di brief"},
+        {"text": "klaim D", "status": "bertentangan", "note": "tidak ada"},
+    ],
+)
 
 
-def run_episode(settings, messages):
-    model = scripted(messages)
+def run_episode(settings, *, default, strong):
+    scripted = scripted_models(default=default, strong=strong)
     checkpointer = InMemorySaver()
     run = start_episode(
         settings=settings,
-        models=Models(default=model, strong=model),
+        models=scripted.models,
         checkpointer=checkpointer,
         brief=BRIEF,
     )
-    return read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
+    return read_thread(checkpointer=checkpointer, thread_id=run.thread_id), scripted
 
 
-def system_prompts() -> list:
-    return [messages[0].content for messages in FakeToolCallingModel.seen]
-
-
-def tool_results() -> list:
+def tool_results(messages):
     return [
         message.content
-        for messages in FakeToolCallingModel.seen
         for message in messages
         if isinstance(message, ToolMessage)
     ]
 
 
 def test_research_writes_notes_and_claims(settings):
-    view = run_episode(
+    view, _ = run_episode(
         settings,
-        [
-            tool_call("read_brief", {}, "call_read"),
-            TASK_CALL,
-            AIMessage(CLAIMS),
-            AIMessage(VERDICTS),
-            research_answer(
-                "Catatan riset tentang transkrip.",
-                [
-                    {"text": "klaim A", "status": "didukung", "note": "ada di brief"},
-                    {"text": "klaim D", "status": "bertentangan", "note": "tidak ada"},
-                ],
-            ),
-        ],
+        default=[tool_call("read_brief", {}, "call_read"), TASK_CALL, FINAL],
+        strong=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
     )
 
     assert view.status == "running"
@@ -82,37 +68,52 @@ def test_research_writes_notes_and_claims(settings):
 
 
 def test_research_reads_brief_through_its_tool(settings):
-    run_episode(settings, [tool_call("read_brief", {}, "call_read"), research_answer("Catatan.")])
+    _, scripted = run_episode(
+        settings,
+        default=[tool_call("read_brief", {}, "call_read"), research_answer("Catatan.")],
+        strong=[],
+    )
 
-    assert BRIEF in tool_results()
+    assert BRIEF in tool_results(scripted.default.seen[1])
 
 
 def test_brand_voice_reaches_the_research_prompt(settings):
-    run_episode(settings, [research_answer("Catatan.")])
-
-    assert "Bicara langsung, tanpa klaim berlebihan." in system_prompts()[0]
-
-
-def test_fact_checker_runs_and_reports_back_to_research(settings):
-    run_episode(
-        settings,
-        [TASK_CALL, AIMessage(CLAIMS), AIMessage(VERDICTS), research_answer("Catatan.")],
+    _, scripted = run_episode(
+        settings, default=[research_answer("Catatan.")], strong=[]
     )
 
-    assert EXTRACT_SYSTEM in system_prompts()
-    assert CLASSIFY_SYSTEM in system_prompts()
-    assert any("bertentangan" in result for result in tool_results())
+    assert "Bicara langsung, tanpa klaim berlebihan." in scripted.default.seen[0][
+        0
+    ].content
+
+
+def test_fact_checker_runs_on_the_strong_tier_and_reports_back(settings):
+    _, scripted = run_episode(
+        settings,
+        default=[TASK_CALL, FINAL],
+        strong=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
+    )
+
+    assert [messages[0].content for messages in scripted.strong.seen] == [
+        EXTRACT_SYSTEM,
+        CLASSIFY_SYSTEM,
+    ]
+    reported = tool_results(scripted.default.seen[-1])
+    assert any("bertentangan" in result for result in reported)
 
 
 def test_unparseable_verdict_is_reported_as_needs_verification(settings):
-    run_episode(
+    _, scripted = run_episode(
         settings,
-        [TASK_CALL, AIMessage(CLAIMS), AIMessage("bukan json"), research_answer("Catatan.")],
+        default=[TASK_CALL, research_answer("Catatan.")],
+        strong=[AIMessage(CLAIMS), AIMessage("bukan json")],
     )
 
-    reported = [result for result in tool_results() if "tidak bisa diparse" in result]
+    reported = [
+        result for result in tool_results(scripted.default.seen[-1]) if "perlu_verifikasi" in result
+    ]
     assert reported
-    assert json.loads(reported[0])[0]["status"] == "perlu_verifikasi"
+    assert "tidak bisa diparse" in reported[0]
 
 
 def test_unknown_claim_status_is_normalized():
@@ -126,11 +127,16 @@ def test_unknown_claim_status_is_normalized():
     assert claims[0]["status"] == "perlu_verifikasi"
 
 
-def test_answer_without_notes_is_rejected():
+def test_answer_that_is_not_json_is_rejected():
     with pytest.raises(ResearchOutputError):
         parse_research_output("bukan json")
 
 
-def test_thread_without_status_is_not_found(settings):
-    with pytest.raises(ThreadNotFound):
-        read_thread(checkpointer=InMemorySaver(), thread_id="tidak-ada")
+def test_answer_without_research_notes_is_rejected():
+    with pytest.raises(ResearchOutputError):
+        parse_research_output(json.dumps({"claims": []}))
+
+
+def test_answer_whose_claims_are_not_an_array_is_rejected():
+    with pytest.raises(ResearchOutputError):
+        parse_research_output(json.dumps({"research_notes": "n", "claims": "klaim A"}))

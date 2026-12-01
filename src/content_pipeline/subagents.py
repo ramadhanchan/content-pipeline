@@ -7,8 +7,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
 
 from .prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
-
-CLAIM_STATUSES = ("didukung", "perlu_verifikasi", "bertentangan")
+from .state import CLAIM_STATUSES
 
 
 class FactCheckState(TypedDict):
@@ -28,20 +27,33 @@ def _parse_verdicts(content: object) -> list[dict] | None:
         return None
     if not isinstance(data, list) or not data:
         return None
+
     verdicts = []
     for item in data:
-        if not isinstance(item, dict):
-            return None
-        status = item.get("status")
-        if status not in CLAIM_STATUSES:
-            return None
-        verdicts.append(
-            {
-                "claim": str(item.get("claim", "")),
-                "status": status,
-                "note": str(item.get("note", "")),
-            }
-        )
+        if isinstance(item, dict) and item.get("status") in CLAIM_STATUSES:
+            verdicts.append(
+                {
+                    "claim": str(item.get("claim", "")),
+                    "status": item["status"],
+                    "note": str(item.get("note", "")),
+                }
+            )
+        elif isinstance(item, dict):
+            verdicts.append(
+                {
+                    "claim": str(item.get("claim", "")),
+                    "status": "perlu_verifikasi",
+                    "note": str(item.get("note", "")),
+                }
+            )
+        else:
+            verdicts.append(
+                {
+                    "claim": _text_of(item),
+                    "status": "perlu_verifikasi",
+                    "note": "Butir verdict tidak dikenali.",
+                }
+            )
     return verdicts
 
 

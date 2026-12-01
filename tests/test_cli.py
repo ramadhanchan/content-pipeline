@@ -2,9 +2,9 @@ import json
 
 import pytest
 
+import content_pipeline.cli as cli
 from content_pipeline.cli import main
-from content_pipeline.models import Models
-from tests.fakes import research_answer, scripted
+from tests.fakes import research_answer, scripted_models
 
 
 @pytest.fixture
@@ -17,9 +17,10 @@ def workspace(project_dir, monkeypatch):
 
 
 @pytest.fixture
-def models():
-    model = scripted([research_answer("Catatan riset.")])
-    return Models(default=model, strong=model)
+def models(monkeypatch):
+    scripted = scripted_models(default=[research_answer("Catatan riset.")])
+    monkeypatch.setattr(cli, "build_models", lambda settings: scripted.models)
+    return scripted
 
 
 def _thread_id(stdout: str) -> str:
@@ -30,7 +31,7 @@ def _thread_id(stdout: str) -> str:
 
 
 def test_run_then_show_with_a_fresh_checkpointer(workspace, models, capsys):
-    assert main(["run", "--topic", "Riset tool transkrip"], models=models) == 0
+    assert main(["run", "--topic", "Riset tool transkrip"]) == 0
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert (workspace / ".data" / "checkpoints.sqlite").is_file()
@@ -46,7 +47,7 @@ def test_brief_file_is_merged_into_the_brief(workspace, models, capsys):
     notes = workspace / "catatan.md"
     notes.write_text("Sumber: dokumentasi resmi.", encoding="utf-8")
 
-    assert main(["run", "--topic", "Topik A", "--brief", str(notes)], models=models) == 0
+    assert main(["run", "--topic", "Topik A", "--brief", str(notes)]) == 0
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert main(["show", "--thread", thread_id]) == 0
