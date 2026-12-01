@@ -6,6 +6,7 @@ from .models import Models
 from .nodes.gate import gate_outline, route_after_outline_gate
 from .nodes.outline import make_outline_node
 from .nodes.research import make_research_node
+from .nodes.script import make_script_node
 from .state import PipelineState
 
 
@@ -27,6 +28,7 @@ def build_graph(
     graph.add_node("research", make_research_node(research_agent))
     graph.add_node("outline", make_outline_node(models.outline, brand_voice))
     graph.add_node("gate_outline", gate_outline)
+    graph.add_node("script", make_script_node(models.script, brand_voice))
 
     graph.add_edge(START, "research")
     graph.add_edge("research", "outline")
@@ -34,6 +36,7 @@ def build_graph(
     graph.add_conditional_edges(
         "gate_outline",
         route_after_outline_gate,
-        {"outline": "outline", "end": END},
+        {"outline": "outline", "script": "script", "end": END},
     )
+    graph.add_edge("script", END)
     return graph.compile(checkpointer=checkpointer)

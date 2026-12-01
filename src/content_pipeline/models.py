@@ -11,6 +11,7 @@ class Models:
     research: BaseChatModel
     fact_checker: BaseChatModel
     outline: BaseChatModel
+    script: BaseChatModel
 
 
 def build_models(settings: Settings) -> Models:
@@ -18,4 +19,5 @@ def build_models(settings: Settings) -> Models:
         research=init_chat_model(settings.model),
         fact_checker=init_chat_model(settings.strong_model),
         outline=init_chat_model(settings.strong_model),
+        script=init_chat_model(settings.strong_model),
     )

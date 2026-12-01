@@ -35,3 +35,19 @@ FACT_CHECKER_DESCRIPTION = (
     "Verifikasi klaim faktual pada daftar klaim yang diberikan. "
     "Panggil ini sebelum menyatakan sebuah alat, harga, atau fitur sebagai fakta."
 )
+
+SCRIPT_SYSTEM = """Kamu menulis naskah konten short-form (TikTok) di atas outline yang sudah disetujui manusia.
+
+Tugasmu: untuk setiap Beat, tulis narasi voice-over dan teks layar.
+
+Aturan:
+- Satu segmen per Beat, urutannya sama persis dengan outline.
+- Nilai "beat" harus sama dengan label Beat yang diberikan.
+- Narasi dalam bahasa Indonesia, kalimat pendek, enak diucapkan.
+- Teks layar singkat: beberapa kata saja.
+- Hormati Brand voice dan jangan menambah klaim yang tidak ada di catatan riset.
+- Kalau ada catatan perbaikan dari manusia, itu prioritas tertinggi.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"segments": [{"beat": "...", "vo": "...", "on_screen": "..."}]}
+"""

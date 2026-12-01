@@ -73,6 +73,10 @@ def gate_outline(state: PipelineState) -> dict:
     }
 
 
-def route_after_outline_gate(state: PipelineState) -> Literal["outline", "end"]:
+def route_after_outline_gate(state: PipelineState) -> Literal["outline", "script", "end"]:
     decision = (state.get("gate1") or {}).get("decision")
-    return "outline" if decision == "edit" else "end"
+    if decision == "edit":
+        return "outline"
+    if decision == "approve":
+        return "script"
+    return "end"

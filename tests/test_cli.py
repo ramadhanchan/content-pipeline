@@ -4,7 +4,7 @@ import pytest
 
 import content_pipeline.cli as cli
 from content_pipeline.cli import main
-from tests.fakes import outline_answer, research_answer, scripted_models
+from tests.fakes import outline_answer, research_answer, script_answer, scripted_models
 
 
 @pytest.fixture
@@ -21,6 +21,7 @@ def models(monkeypatch):
     scripted = scripted_models(
         research=[research_answer("Catatan riset.")],
         outline=[outline_answer("Angle A"), outline_answer("Angle B")],
+        script=[script_answer()],
     )
     monkeypatch.setattr(cli, "build_models", lambda settings: scripted.models)
     return scripted

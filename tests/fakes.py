@@ -29,6 +29,7 @@ class ScriptedModels:
     research: FakeToolCallingModel
     fact_checker: FakeToolCallingModel
     outline: FakeToolCallingModel
+    script: FakeToolCallingModel
 
 
 def scripted_models(
@@ -36,19 +37,23 @@ def scripted_models(
     research: Iterable[AIMessage] = (),
     fact_checker: Iterable[AIMessage] = (),
     outline: Iterable[AIMessage] = (),
+    script: Iterable[AIMessage] = (),
 ) -> ScriptedModels:
     research_model = FakeToolCallingModel(messages=iter(list(research)))
     fact_checker_model = FakeToolCallingModel(messages=iter(list(fact_checker)))
     outline_model = FakeToolCallingModel(messages=iter(list(outline)))
+    script_model = FakeToolCallingModel(messages=iter(list(script)))
     return ScriptedModels(
         models=Models(
             research=research_model,
             fact_checker=fact_checker_model,
             outline=outline_model,
+            script=script_model,
         ),
         research=research_model,
         fact_checker=fact_checker_model,
         outline=outline_model,
+        script=script_model,
     )
 
 
@@ -81,3 +86,13 @@ def outline_answer(angle: str = "Angle pertama", beats: list[dict] | None = None
     return AIMessage(
         content=json_payload({"angle": angle, "beats": beats or BEATS})
     )
+
+
+SEGMENTS = [
+    {"beat": "hook", "vo": "Narasi pembuka.", "on_screen": "Buka"},
+    {"beat": "isi", "vo": "Narasi isi.", "on_screen": "Isi"},
+]
+
+
+def script_answer(segments: list[dict] | None = None) -> AIMessage:
+    return AIMessage(content=json_payload({"segments": segments or SEGMENTS}))

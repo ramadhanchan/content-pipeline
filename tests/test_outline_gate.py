@@ -9,12 +9,14 @@ from content_pipeline.service import (
     resume_episode,
     start_episode,
 )
-from tests.fakes import outline_answer, research_answer, scripted_models
+from tests.fakes import outline_answer, research_answer, script_answer, scripted_models
 
 
 def start(settings, outline_messages):
     scripted = scripted_models(
-        research=[research_answer("Catatan riset.")], outline=outline_messages
+        research=[research_answer("Catatan riset.")],
+        outline=outline_messages,
+        script=[script_answer()],
     )
     checkpointer = InMemorySaver()
     run = start_episode(
@@ -138,6 +140,7 @@ def test_gate_survives_a_fresh_process(settings):
     scripted = scripted_models(
         research=[research_answer("Catatan riset.")],
         outline=[outline_answer("Angle A")],
+        script=[script_answer()],
     )
 
     with SqliteSaver.from_conn_string(str(settings.checkpoint_path)) as checkpointer:
