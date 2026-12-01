@@ -2,6 +2,7 @@ import json
 from typing import Callable, cast
 
 from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
+from ..text import as_text
 
 
 class ResearchOutputError(RuntimeError):
@@ -53,7 +54,7 @@ def make_research_node(agent) -> Callable[[PipelineState], dict]:
         result = agent.invoke(
             {"messages": [{"role": "user", "content": state["brief"]}]}
         )
-        notes, claims = parse_research_output(result["messages"][-1].content)
+        notes, claims = parse_research_output(as_text(result["messages"][-1].content))
         return {"research_notes": notes, "claims": claims, "status": "running"}
 
     return research

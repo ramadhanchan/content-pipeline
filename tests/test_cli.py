@@ -4,7 +4,7 @@ import pytest
 
 import content_pipeline.cli as cli
 from content_pipeline.cli import main
-from tests.fakes import research_answer, scripted_models
+from tests.fakes import outline_answer, research_answer, scripted_models
 
 
 @pytest.fixture
@@ -18,7 +18,10 @@ def workspace(project_dir, monkeypatch):
 
 @pytest.fixture
 def models(monkeypatch):
-    scripted = scripted_models(default=[research_answer("Catatan riset.")])
+    scripted = scripted_models(
+        research=[research_answer("Catatan riset.")],
+        outline=[outline_answer("Angle A"), outline_answer("Angle B")],
+    )
     monkeypatch.setattr(cli, "build_models", lambda settings: scripted.models)
     return scripted
 
@@ -30,6 +33,17 @@ def _thread_id(stdout: str) -> str:
     raise AssertionError(f"thread id tidak ditemukan pada output: {stdout!r}")
 
 
+def _status(stdout: str) -> str:
+    for line in stdout.splitlines():
+        if line.startswith("status: "):
+            return line.removeprefix("status: ").strip()
+    raise AssertionError(f"status tidak ditemukan pada output: {stdout!r}")
+
+
+def _state_of(stdout: str) -> dict:
+    return json.loads(stdout.split("gate: ")[0])
+
+
 def test_run_then_show_with_a_fresh_checkpointer(workspace, models, capsys):
     assert main(["run", "--topic", "Riset tool transkrip"]) == 0
     thread_id = _thread_id(capsys.readouterr().out)
@@ -37,10 +51,44 @@ def test_run_then_show_with_a_fresh_checkpointer(workspace, models, capsys):
     assert (workspace / ".data" / "checkpoints.sqlite").is_file()
 
     assert main(["show", "--thread", thread_id]) == 0
-    state = json.loads(capsys.readouterr().out)
+    output = capsys.readouterr().out
+    state = _state_of(output)
     assert state["brief"] == "Riset tool transkrip"
     assert state["research_notes"] == "Catatan riset."
-    assert state["status"] == "running"
+    assert state["status"] == "awaiting_outline"
+    assert "gate: " in output
+
+
+def test_resume_approves_the_outline(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "running"
+
+
+def test_resume_edits_the_outline(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+
+    assert (
+        main(
+            [
+                "resume",
+                "--thread",
+                thread_id,
+                "--decision",
+                "edit",
+                "--feedback",
+                "angle terlalu umum",
+            ]
+        )
+        == 0
+    )
+    assert _status(capsys.readouterr().out) == "awaiting_outline"
+
+    assert main(["show", "--thread", thread_id]) == 0
+    assert _state_of(capsys.readouterr().out)["angle"] == "Angle B"
 
 
 def test_brief_file_is_merged_into_the_brief(workspace, models, capsys):
@@ -51,7 +99,7 @@ def test_brief_file_is_merged_into_the_brief(workspace, models, capsys):
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert main(["show", "--thread", thread_id]) == 0
-    state = json.loads(capsys.readouterr().out)
+    state = _state_of(capsys.readouterr().out)
     assert "Topik A" in state["brief"]
     assert "dokumentasi resmi" in state["brief"]
 

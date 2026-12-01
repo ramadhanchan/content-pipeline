@@ -17,6 +17,20 @@ EXTRACT_SYSTEM = """Kamu memilah klaim. Dari teks yang diberikan, kembalikan sat
 CLASSIFY_SYSTEM = """Kamu memeriksa klaim. Untuk setiap klaim, kembalikan array JSON berisi objek {"claim": "...", "status": "...", "note": "..."}.
 Nilai status hanya boleh: didukung, perlu_verifikasi, bertentangan. Kalau bukti tidak cukup untuk memastikan, pakai perlu_verifikasi."""
 
+OUTLINE_SYSTEM = """Kamu menyusun struktur konten short-form (TikTok) dari hasil riset.
+
+Tugasmu: pilih satu angle yang tajam, lalu susun beat beserta durasi targetnya.
+
+Aturan:
+- Total durasi 30-60 detik.
+- Beat pertama adalah hook dengan durasi maksimal 3 detik.
+- Setiap beat punya tujuan naratif sendiri; jangan mengulang isi beat lain.
+- Kalau ada catatan perbaikan dari manusia, itu prioritas tertinggi.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"angle": "...", "beats": [{"label": "...", "purpose": "...", "seconds": 3}]}
+"""
+
 FACT_CHECKER_DESCRIPTION = (
     "Verifikasi klaim faktual pada daftar klaim yang diberikan. "
     "Panggil ini sebelum menyatakan sebuah alat, harga, atau fitur sebagai fakta."

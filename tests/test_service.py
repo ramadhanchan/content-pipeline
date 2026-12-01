@@ -6,11 +6,13 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from content_pipeline.brandvoice import BrandVoiceMissing
 from content_pipeline.service import ThreadNotFound, read_thread, start_episode
-from tests.fakes import research_answer, scripted_models
+from tests.fakes import outline_answer, research_answer, scripted_models
 
 
 def fake_models():
-    return scripted_models(default=[research_answer("Catatan riset.")])
+    return scripted_models(
+        research=[research_answer("Catatan riset.")], outline=[outline_answer()]
+    )
 
 
 def test_run_stores_thread_that_show_can_read(settings):
@@ -24,9 +26,9 @@ def test_run_stores_thread_that_show_can_read(settings):
     )
     view = read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
 
-    assert run.status == "running"
+    assert run.status == "awaiting_outline"
     assert view.thread_id == run.thread_id
-    assert view.status == "running"
+    assert view.status == "awaiting_outline"
     assert "tool transkrip" in view.state["brief"]
 
 
@@ -45,6 +47,8 @@ def test_thread_survives_a_fresh_process(settings):
         view = read_thread(checkpointer=reopened, thread_id=run.thread_id)
 
     assert view.state["brief"] == "Brief pertama"
+    assert view.gate is not None
+    assert view.gate["kind"] == "outline"
 
 
 def test_unknown_thread_is_reported():

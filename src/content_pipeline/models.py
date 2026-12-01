@@ -8,12 +8,14 @@ from .config import Settings
 
 @dataclass(frozen=True)
 class Models:
-    default: BaseChatModel
-    strong: BaseChatModel
+    research: BaseChatModel
+    fact_checker: BaseChatModel
+    outline: BaseChatModel
 
 
 def build_models(settings: Settings) -> Models:
     return Models(
-        default=init_chat_model(settings.model),
-        strong=init_chat_model(settings.strong_model),
+        research=init_chat_model(settings.model),
+        fact_checker=init_chat_model(settings.strong_model),
+        outline=init_chat_model(settings.strong_model),
     )

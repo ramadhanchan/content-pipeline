@@ -4,12 +4,11 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Node `research` menghasilkan catatan riset dan daftar Claim di state
-- [ ] Setiap Claim punya status salah satu dari `didukung`, `perlu_verifikasi`, `bertentangan`; hasil delegasi yang gagal diparse diturunkan ke `perlu_verifikasi`, bukan menggagalkan run
-- [ ] Tool `read_brief` mengembalikan Brief yang diikat saat tool dibuat dan tidak menerima argumen path
-- [ ] `fact_checker` terdaftar sebagai subagent dan benar-benar terpanggil dalam test lewat model palsu
-- [ ] Isi Brand voice muncul di system prompt yang diterima model pada node ini
-- [ ] Test berjalan tanpa jaringan dan tidak memakai tool filesystem host
-
+- [x] Node `research` menghasilkan catatan riset dan daftar Claim di state
+- [x] Setiap Claim punya status salah satu dari `didukung`, `perlu_verifikasi`, `bertentangan`; hasil delegasi yang gagal diparse diturunkan ke `perlu_verifikasi`, bukan menggagalkan run
+- [x] Tool `read_brief` mengembalikan Brief yang diikat saat tool dibuat dan tidak menerima argumen path
+- [x] `fact_checker` terdaftar sebagai subagent dan benar-benar terpanggil dalam test lewat model palsu
+- [x] Isi Brand voice muncul di system prompt yang diterima model pada node ini
+- [x] Test berjalan tanpa jaringan dan tidak memakai tool filesystem host

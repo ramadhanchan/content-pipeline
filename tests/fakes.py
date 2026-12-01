@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -26,19 +26,29 @@ class FakeToolCallingModel(GenericFakeChatModel):
 @dataclass(frozen=True)
 class ScriptedModels:
     models: Models
-    default: FakeToolCallingModel
-    strong: FakeToolCallingModel
+    research: FakeToolCallingModel
+    fact_checker: FakeToolCallingModel
+    outline: FakeToolCallingModel
 
 
 def scripted_models(
-    *, default: Iterable[AIMessage], strong: Iterable[AIMessage] = ()
+    *,
+    research: Iterable[AIMessage] = (),
+    fact_checker: Iterable[AIMessage] = (),
+    outline: Iterable[AIMessage] = (),
 ) -> ScriptedModels:
-    default_model = FakeToolCallingModel(messages=iter(list(default)))
-    strong_model = FakeToolCallingModel(messages=iter(list(strong)))
+    research_model = FakeToolCallingModel(messages=iter(list(research)))
+    fact_checker_model = FakeToolCallingModel(messages=iter(list(fact_checker)))
+    outline_model = FakeToolCallingModel(messages=iter(list(outline)))
     return ScriptedModels(
-        models=Models(default=default_model, strong=strong_model),
-        default=default_model,
-        strong=strong_model,
+        models=Models(
+            research=research_model,
+            fact_checker=fact_checker_model,
+            outline=outline_model,
+        ),
+        research=research_model,
+        fact_checker=fact_checker_model,
+        outline=outline_model,
     )
 
 
@@ -49,13 +59,25 @@ def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
     )
 
 
+def json_payload(data: dict) -> str:
+    import json
+
+    return json.dumps(data, ensure_ascii=False)
+
+
 def research_answer(notes: str, claims: list[dict] | None = None) -> AIMessage:
     return AIMessage(
         content=json_payload({"research_notes": notes, "claims": claims or []})
     )
 
 
-def json_payload(data: dict) -> str:
-    import json
+BEATS = [
+    {"label": "hook", "purpose": "menahan penonton", "seconds": 3},
+    {"label": "isi", "purpose": "menjelaskan cara", "seconds": 45},
+]
 
-    return json.dumps(data, ensure_ascii=False)
+
+def outline_answer(angle: str = "Angle pertama", beats: list[dict] | None = None) -> AIMessage:
+    return AIMessage(
+        content=json_payload({"angle": angle, "beats": beats or BEATS})
+    )

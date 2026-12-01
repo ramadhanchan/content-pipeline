@@ -7,7 +7,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from content_pipeline.nodes.research import ResearchOutputError, parse_research_output
 from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
 from content_pipeline.service import read_thread, start_episode
-from tests.fakes import research_answer, scripted_models, tool_call
+from tests.fakes import outline_answer, research_answer, scripted_models, tool_call
 
 BRIEF = "Riset tool transkrip rapat"
 CLAIMS = json.dumps(["klaim A", "klaim D"])
@@ -32,8 +32,10 @@ FINAL = research_answer(
 )
 
 
-def run_episode(settings, *, default, strong):
-    scripted = scripted_models(default=default, strong=strong)
+def run_episode(settings, *, research, fact_checker):
+    scripted = scripted_models(
+        research=research, fact_checker=fact_checker, outline=[outline_answer()]
+    )
     checkpointer = InMemorySaver()
     run = start_episode(
         settings=settings,
@@ -45,21 +47,17 @@ def run_episode(settings, *, default, strong):
 
 
 def tool_results(messages):
-    return [
-        message.content
-        for message in messages
-        if isinstance(message, ToolMessage)
-    ]
+    return [message.content for message in messages if isinstance(message, ToolMessage)]
 
 
 def test_research_writes_notes_and_claims(settings):
     view, _ = run_episode(
         settings,
-        default=[tool_call("read_brief", {}, "call_read"), TASK_CALL, FINAL],
-        strong=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
+        research=[tool_call("read_brief", {}, "call_read"), TASK_CALL, FINAL],
+        fact_checker=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
     )
 
-    assert view.status == "running"
+    assert view.status == "awaiting_outline"
     assert view.state["research_notes"] == "Catatan riset tentang transkrip."
     assert [claim["status"] for claim in view.state["claims"]] == [
         "didukung",
@@ -70,47 +68,49 @@ def test_research_writes_notes_and_claims(settings):
 def test_research_reads_brief_through_its_tool(settings):
     _, scripted = run_episode(
         settings,
-        default=[tool_call("read_brief", {}, "call_read"), research_answer("Catatan.")],
-        strong=[],
+        research=[tool_call("read_brief", {}, "call_read"), research_answer("Catatan.")],
+        fact_checker=[],
     )
 
-    assert BRIEF in tool_results(scripted.default.seen[1])
+    assert BRIEF in tool_results(scripted.research.seen[1])
 
 
 def test_brand_voice_reaches_the_research_prompt(settings):
     _, scripted = run_episode(
-        settings, default=[research_answer("Catatan.")], strong=[]
+        settings, research=[research_answer("Catatan.")], fact_checker=[]
     )
 
-    assert "Bicara langsung, tanpa klaim berlebihan." in scripted.default.seen[0][
+    assert "Bicara langsung, tanpa klaim berlebihan." in scripted.research.seen[0][
         0
     ].content
 
 
-def test_fact_checker_runs_on_the_strong_tier_and_reports_back(settings):
+def test_fact_checker_runs_on_its_own_model_and_reports_back(settings):
     _, scripted = run_episode(
         settings,
-        default=[TASK_CALL, FINAL],
-        strong=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
+        research=[TASK_CALL, FINAL],
+        fact_checker=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
     )
 
-    assert [messages[0].content for messages in scripted.strong.seen] == [
+    assert [messages[0].content for messages in scripted.fact_checker.seen] == [
         EXTRACT_SYSTEM,
         CLASSIFY_SYSTEM,
     ]
-    reported = tool_results(scripted.default.seen[-1])
+    reported = tool_results(scripted.research.seen[-1])
     assert any("bertentangan" in result for result in reported)
 
 
 def test_unparseable_verdict_is_reported_as_needs_verification(settings):
     _, scripted = run_episode(
         settings,
-        default=[TASK_CALL, research_answer("Catatan.")],
-        strong=[AIMessage(CLAIMS), AIMessage("bukan json")],
+        research=[TASK_CALL, research_answer("Catatan.")],
+        fact_checker=[AIMessage(CLAIMS), AIMessage("bukan json")],
     )
 
     reported = [
-        result for result in tool_results(scripted.default.seen[-1]) if "perlu_verifikasi" in result
+        result
+        for result in tool_results(scripted.research.seen[-1])
+        if "perlu_verifikasi" in result
     ]
     assert reported
     assert "tidak bisa diparse" in reported[0]

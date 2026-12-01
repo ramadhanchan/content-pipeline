@@ -8,21 +8,16 @@ from langgraph.graph.message import add_messages
 
 from .prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
 from .state import CLAIM_STATUSES
+from .text import as_text
 
 
 class FactCheckState(TypedDict):
     messages: Annotated[list, add_messages]
 
 
-def _text_of(content: object) -> str:
-    if isinstance(content, str):
-        return content
-    return json.dumps(content, ensure_ascii=False)
-
-
 def _parse_verdicts(content: object) -> list[dict] | None:
     try:
-        data = json.loads(_text_of(content))
+        data = json.loads(as_text(content))
     except json.JSONDecodeError:
         return None
     if not isinstance(data, list) or not data:
@@ -49,7 +44,7 @@ def _parse_verdicts(content: object) -> list[dict] | None:
         else:
             verdicts.append(
                 {
-                    "claim": _text_of(item),
+                    "claim": as_text(item),
                     "status": "perlu_verifikasi",
                     "note": "Butir verdict tidak dikenali.",
                 }
@@ -72,7 +67,7 @@ def _classify_node(model: BaseChatModel):
         if verdicts is None:
             verdicts = [
                 {
-                    "claim": _text_of(state["messages"][-1].content),
+                    "claim": as_text(state["messages"][-1].content),
                     "status": "perlu_verifikasi",
                     "note": "Verdict dari model tidak bisa diparse.",
                 }
