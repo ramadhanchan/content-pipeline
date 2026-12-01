@@ -3,7 +3,7 @@ from typing import Callable, cast
 
 from ..errors import PipelineError
 from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
-from ..text import as_text
+from ..text import as_text, decode_object
 
 
 class ResearchOutputError(PipelineError):
@@ -17,13 +17,8 @@ def _normalize_status(value: object) -> ClaimStatus:
 
 
 def parse_research_output(content: str) -> tuple[str, list[Claim]]:
-    try:
-        data = json.loads(content)
-    except json.JSONDecodeError as exc:
-        raise ResearchOutputError(
-            f"Jawaban riset bukan JSON yang valid: {content[:200]!r}"
-        ) from exc
-    if not isinstance(data, dict) or "research_notes" not in data:
+    data = decode_object(content, error=ResearchOutputError, label="riset")
+    if "research_notes" not in data:
         raise ResearchOutputError(
             f"Jawaban riset tidak memuat research_notes: {content[:200]!r}"
         )

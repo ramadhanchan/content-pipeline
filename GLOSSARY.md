@@ -28,6 +28,10 @@ _Avoid_: Prompt, request, input
 Satu unit struktur **Episode** dengan durasi target dan tujuan naratif, misalnya pembuka, setup, isi, ajakan.
 _Avoid_: Scene, segmen, bagian
 
+**Script**:
+Naskah seorang **Episode** yang memecah setiap **Beat** menjadi narasi dan teks layar.
+_Avoid_: Segmen, naskah, bagian
+
 **Claim**:
 Satu pernyataan faktual di dalam **Episode** beserta derajat dukungannya: didukung, perlu verifikasi, atau bertentangan.
 _Avoid_: Fakta, asumsi, poin

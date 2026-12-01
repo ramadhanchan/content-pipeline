@@ -1,4 +1,3 @@
-import json
 from typing import Callable
 
 from langchain_core.messages import HumanMessage, SystemMessage
@@ -7,50 +6,52 @@ from ..brandvoice import with_brand_voice
 from ..errors import PipelineError
 from ..prompts import SCRIPT_SYSTEM
 from ..state import Beat, BeatScript, PipelineState
-from ..text import as_text
+from ..text import as_text, decode_object
+from .common import feedback_section
 
 
 class ScriptOutputError(PipelineError):
     pass
 
 
-def parse_script_output(content: str, outline: list[Beat]) -> list[BeatScript]:
-    try:
-        data = json.loads(content)
-    except json.JSONDecodeError as exc:
-        raise ScriptOutputError(
-            f"Jawaban script bukan JSON yang valid: {content[:200]!r}"
-        ) from exc
-    if not isinstance(data, dict):
-        raise ScriptOutputError(f"Jawaban script bukan objek: {content[:200]!r}")
+def _required_text(value: object, message: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ScriptOutputError(message)
+    return value.strip()
 
-    raw_segments = data.get("segments")
-    if not isinstance(raw_segments, list) or not raw_segments:
-        raise ScriptOutputError("Jawaban script tidak memuat segments.")
-    if len(raw_segments) != len(outline):
+
+def parse_script_output(content: str, outline: list[Beat]) -> list[BeatScript]:
+    data = decode_object(content, error=ScriptOutputError, label="script")
+
+    raw_script = data.get("script")
+    if not isinstance(raw_script, list) or not raw_script:
+        raise ScriptOutputError("Jawaban script tidak memuat script per Beat.")
+    if len(raw_script) != len(outline):
         raise ScriptOutputError(
-            f"Jumlah segmen ({len(raw_segments)}) tidak sama dengan jumlah Beat ({len(outline)})."
+            f"Jumlah unit script ({len(raw_script)}) tidak sama dengan jumlah Beat ({len(outline)})."
         )
 
-    segments: list[BeatScript] = []
-    for index, item in enumerate(raw_segments):
+    units: list[BeatScript] = []
+    for index, item in enumerate(raw_script):
         if not isinstance(item, dict):
-            raise ScriptOutputError("Butir segments bukan objek.")
+            raise ScriptOutputError("Butir script bukan objek.")
         expected = outline[index]["label"]
-        label = str(item.get("beat", "")).strip()
+        label = _required_text(item.get("beat"), f"Beat {index + 1} tanpa label.")
         if label.lower() != expected.strip().lower():
             raise ScriptOutputError(
-                f"Segmen {index + 1} menunjuk Beat {label!r}, seharusnya {expected!r}."
+                f"Unit script {index + 1} menunjuk Beat {label!r}, seharusnya {expected!r}."
             )
-        vo = str(item.get("vo", "")).strip()
-        on_screen = str(item.get("on_screen", "")).strip()
-        if not vo:
-            raise ScriptOutputError(f"Segmen {index + 1} tidak memuat narasi.")
-        if not on_screen:
-            raise ScriptOutputError(f"Segmen {index + 1} tidak memuat teks layar.")
-        segments.append({"beat": expected, "vo": vo, "on_screen": on_screen})
+        units.append(
+            {
+                "beat": expected,
+                "vo": _required_text(item.get("vo"), f"Beat {index + 1} tanpa narasi."),
+                "on_screen": _required_text(
+                    item.get("on_screen"), f"Beat {index + 1} tanpa teks layar."
+                ),
+            }
+        )
 
-    return segments
+    return units
 
 
 def _task_text(state: PipelineState) -> str:
@@ -64,12 +65,9 @@ def _task_text(state: PipelineState) -> str:
     ]
     if state.get("research_notes"):
         sections.append(f"Catatan riset:\n{state['research_notes']}")
-    feedback = (state.get("gate1") or {}).get("feedback") or []
+    feedback = feedback_section(state)
     if feedback:
-        sections.append(
-            "Catatan perbaikan dari manusia:\n"
-            + "\n".join(f"- {item}" for item in feedback)
-        )
+        sections.append(feedback)
     return "\n\n".join(sections)
 
 
@@ -80,9 +78,9 @@ def make_script_node(model, brand_voice: str) -> Callable[[PipelineState], dict]
         response = model.invoke(
             [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
         )
-        segments = parse_script_output(
+        units = parse_script_output(
             as_text(response.content), state.get("outline") or []
         )
-        return {"script": segments, "status": "running"}
+        return {"script": units, "status": "running"}
 
     return script

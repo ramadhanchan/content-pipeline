@@ -72,7 +72,7 @@ def test_research_reads_brief_through_its_tool(settings):
         fact_checker=[],
     )
 
-    assert BRIEF in tool_results(scripted.research.seen[1])
+    assert BRIEF in tool_results(scripted.seen('research')[1])
 
 
 def test_brand_voice_reaches_the_research_prompt(settings):
@@ -80,7 +80,7 @@ def test_brand_voice_reaches_the_research_prompt(settings):
         settings, research=[research_answer("Catatan.")], fact_checker=[]
     )
 
-    assert "Bicara langsung, tanpa klaim berlebihan." in scripted.research.seen[0][
+    assert "Bicara langsung, tanpa klaim berlebihan." in scripted.seen('research')[0][
         0
     ].content
 
@@ -92,11 +92,11 @@ def test_fact_checker_runs_on_its_own_model_and_reports_back(settings):
         fact_checker=[AIMessage(CLAIMS), AIMessage(VERDICTS)],
     )
 
-    assert [messages[0].content for messages in scripted.fact_checker.seen] == [
+    assert [messages[0].content for messages in scripted.seen('fact_checker')] == [
         EXTRACT_SYSTEM,
         CLASSIFY_SYSTEM,
     ]
-    reported = tool_results(scripted.research.seen[-1])
+    reported = tool_results(scripted.seen('research')[-1])
     assert any("bertentangan" in result for result in reported)
 
 
@@ -109,7 +109,7 @@ def test_unparseable_verdict_is_reported_as_needs_verification(settings):
 
     reported = [
         result
-        for result in tool_results(scripted.research.seen[-1])
+        for result in tool_results(scripted.seen('research')[-1])
         if "perlu_verifikasi" in result
     ]
     assert reported

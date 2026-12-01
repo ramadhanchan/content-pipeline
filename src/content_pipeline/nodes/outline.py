@@ -4,10 +4,11 @@ from typing import Callable
 from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..brandvoice import with_brand_voice
-from ..prompts import OUTLINE_SYSTEM
 from ..errors import PipelineError
+from ..prompts import OUTLINE_SYSTEM
 from ..state import Beat, PipelineState
-from ..text import as_text
+from ..text import as_text, decode_object
+from .common import feedback_section
 
 
 class OutlineOutputError(PipelineError):
@@ -15,14 +16,7 @@ class OutlineOutputError(PipelineError):
 
 
 def parse_outline_output(content: str) -> tuple[str, list[Beat]]:
-    try:
-        data = json.loads(content)
-    except json.JSONDecodeError as exc:
-        raise OutlineOutputError(
-            f"Jawaban outline bukan JSON yang valid: {content[:200]!r}"
-        ) from exc
-    if not isinstance(data, dict):
-        raise OutlineOutputError(f"Jawaban outline bukan objek: {content[:200]!r}")
+    data = decode_object(content, error=OutlineOutputError, label="outline")
 
     angle = data.get("angle")
     if not isinstance(angle, str) or not angle.strip():
@@ -60,9 +54,9 @@ def _task_text(state: PipelineState) -> str:
             for claim in claims
         ]
         sections.append("Klaim:\n" + "\n".join(lines))
-    feedback = (state.get("gate1") or {}).get("feedback") or []
+    feedback = feedback_section(state)
     if feedback:
-        sections.append("Catatan perbaikan:\n" + "\n".join(f"- {item}" for item in feedback))
+        sections.append(feedback)
     return "\n\n".join(sections)
 
 

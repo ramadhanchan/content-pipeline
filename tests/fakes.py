@@ -7,6 +7,8 @@ from pydantic import PrivateAttr
 
 from content_pipeline.models import Models
 
+NODE_FIELDS = ("research", "fact_checker", "outline", "script")
+
 
 class FakeToolCallingModel(GenericFakeChatModel):
     _seen: list = PrivateAttr(default_factory=list)
@@ -26,35 +28,18 @@ class FakeToolCallingModel(GenericFakeChatModel):
 @dataclass(frozen=True)
 class ScriptedModels:
     models: Models
-    research: FakeToolCallingModel
-    fact_checker: FakeToolCallingModel
-    outline: FakeToolCallingModel
-    script: FakeToolCallingModel
+    fakes: dict[str, FakeToolCallingModel]
+
+    def seen(self, node: str) -> list:
+        return self.fakes[node].seen
 
 
-def scripted_models(
-    *,
-    research: Iterable[AIMessage] = (),
-    fact_checker: Iterable[AIMessage] = (),
-    outline: Iterable[AIMessage] = (),
-    script: Iterable[AIMessage] = (),
-) -> ScriptedModels:
-    research_model = FakeToolCallingModel(messages=iter(list(research)))
-    fact_checker_model = FakeToolCallingModel(messages=iter(list(fact_checker)))
-    outline_model = FakeToolCallingModel(messages=iter(list(outline)))
-    script_model = FakeToolCallingModel(messages=iter(list(script)))
-    return ScriptedModels(
-        models=Models(
-            research=research_model,
-            fact_checker=fact_checker_model,
-            outline=outline_model,
-            script=script_model,
-        ),
-        research=research_model,
-        fact_checker=fact_checker_model,
-        outline=outline_model,
-        script=script_model,
-    )
+def scripted_models(**scripts: Iterable[AIMessage]) -> ScriptedModels:
+    fakes = {
+        node: FakeToolCallingModel(messages=iter(list(scripts.get(node, []))))
+        for node in NODE_FIELDS
+    }
+    return ScriptedModels(models=Models(**fakes), fakes=fakes)
 
 
 def tool_call(name: str, args: dict, call_id: str = "call_1") -> AIMessage:
@@ -88,11 +73,13 @@ def outline_answer(angle: str = "Angle pertama", beats: list[dict] | None = None
     )
 
 
-SEGMENTS = [
+SCRIPT_UNITS = [
     {"beat": "hook", "vo": "Narasi pembuka.", "on_screen": "Buka"},
     {"beat": "isi", "vo": "Narasi isi.", "on_screen": "Isi"},
 ]
 
 
-def script_answer(segments: list[dict] | None = None) -> AIMessage:
-    return AIMessage(content=json_payload({"segments": segments or SEGMENTS}))
+def script_answer(units: list[dict] | None = None) -> AIMessage:
+    return AIMessage(
+        content=json_payload({"script": units if units is not None else SCRIPT_UNITS})
+    )
