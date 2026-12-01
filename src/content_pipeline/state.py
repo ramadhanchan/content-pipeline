@@ -1,0 +1,80 @@
+from typing import Literal, TypedDict
+
+Status = Literal[
+    "running",
+    "awaiting_outline",
+    "awaiting_publish",
+    "published",
+    "publish_rejected",
+    "rejected",
+    "needs_revision",
+]
+
+ClaimStatus = Literal["didukung", "perlu_verifikasi", "bertentangan"]
+
+
+class Claim(TypedDict):
+    text: str
+    status: ClaimStatus
+    note: str
+
+
+class Beat(TypedDict):
+    label: str
+    purpose: str
+    seconds: int
+
+
+class Segment(TypedDict):
+    beat: str
+    vo: str
+    on_screen: str
+
+
+class GateState(TypedDict, total=False):
+    decision: Literal["approve", "edit", "reject"]
+    edit_count: int
+    feedback: list[str]
+
+
+class Issue(TypedDict):
+    stage: str
+    message: str
+
+
+class QaReport(TypedDict, total=False):
+    blocking_issues: list[Issue]
+    advisory_issues: list[Issue]
+    revised_beats: list[Segment]
+
+
+class Cover(TypedDict):
+    prompt: str
+    overlay_text: str
+
+
+class Seo(TypedDict):
+    title: str
+    caption: str
+    hashtags: list[str]
+
+
+class PublishResult(TypedDict):
+    path: str
+
+
+class PipelineState(TypedDict, total=False):
+    brief: str
+    research_notes: str
+    claims: list[Claim]
+    angle: str
+    outline: list[Beat]
+    gate1: GateState
+    script: list[Segment]
+    hooks: list[str]
+    cover: Cover
+    seo: Seo
+    qa: QaReport
+    qa_retry_count: int
+    status: Status
+    publish: PublishResult

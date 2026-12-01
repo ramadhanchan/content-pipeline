@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Shell(cd \"$COMMANDCODE_SCRATCHPAD\" 2>/dev/null || cd /tmp; mkdir -p verocheck && cd verocheck && rm -rf .venv pyproject.toml uv.lock; printf '[project]\\nname=\"vc\"\\nversion=\"0\"\\nrequires-python=\">=3.11\"\\ndependencies=[\"deepagents==0.7.43\",\"langgraph==1.2.24\",\"langchain==1.5.2\"]\\n' > pyproject.toml && timeout 180 uv lock 2>&1 | tail -30)",
+      "Shell(cd:*)"
+    ],
+    "deny": [],
+    "defaultMode": "default"
+  }
+}
