@@ -25,7 +25,7 @@ class Beat(TypedDict):
     seconds: int
 
 
-class Segment(TypedDict):
+class BeatScript(TypedDict):
     beat: str
     vo: str
     on_screen: str
@@ -45,7 +45,7 @@ class Issue(TypedDict):
 class QaReport(TypedDict, total=False):
     blocking_issues: list[Issue]
     advisory_issues: list[Issue]
-    revised_beats: list[Segment]
+    revised_beats: list[BeatScript]
 
 
 class Cover(TypedDict):
@@ -70,7 +70,7 @@ class PipelineState(TypedDict, total=False):
     angle: str
     outline: list[Beat]
     gate1: GateState
-    script: list[Segment]
+    script: list[BeatScript]
     hooks: list[str]
     cover: Cover
     seo: Seo

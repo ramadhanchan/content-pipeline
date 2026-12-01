@@ -5,8 +5,8 @@ from typing import Mapping
 
 DEFAULT_MODEL = "deepseek:deepseek-flash"
 DEFAULT_STRONG_MODEL = "deepseek:deepseek-v4-pro"
-DEFAULT_CHECKPOINT_PATH = Path(".data/checkpoints.sqlite")
-DEFAULT_BRAND_VOICE_PATH = Path("brand/voice.md")
+DEFAULT_CHECKPOINT_PATH = Path(".data") / "checkpoints.sqlite"
+DEFAULT_BRAND_VOICE_PATH = Path("brand") / "voice.md"
 
 PROVIDER_CREDENTIALS = {
     "deepseek": "DEEPSEEK_API_KEY",
@@ -18,6 +18,14 @@ PROVIDER_CREDENTIALS = {
 
 class ConfigError(RuntimeError):
     pass
+
+
+def project_root(start: Path | None = None) -> Path:
+    current = (start or Path.cwd()).resolve()
+    for candidate in (current, *current.parents):
+        if (candidate / "pyproject.toml").is_file():
+            return candidate
+    return current
 
 
 @dataclass(frozen=True)
@@ -45,9 +53,10 @@ class Settings:
                     f"Kredensial {credential} belum diset, dibutuhkan oleh {spec}"
                 )
 
+        root = project_root()
         return cls(
             model=model,
             strong_model=strong_model,
-            checkpoint_path=DEFAULT_CHECKPOINT_PATH,
-            brand_voice_path=DEFAULT_BRAND_VOICE_PATH,
+            checkpoint_path=root / DEFAULT_CHECKPOINT_PATH,
+            brand_voice_path=root / DEFAULT_BRAND_VOICE_PATH,
         )

@@ -36,3 +36,15 @@ def test_provider_is_not_assumed():
 
     assert settings.model == "openai:gpt-4.1-mini"
     assert settings.strong_model == "openai:gpt-4.1"
+
+
+def test_default_paths_anchor_at_project_root(tmp_path, monkeypatch):
+    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    nested = tmp_path / "a" / "b"
+    nested.mkdir(parents=True)
+    monkeypatch.chdir(nested)
+
+    settings = Settings.from_env({"DEEPSEEK_API_KEY": "dummy"})
+
+    assert settings.checkpoint_path == tmp_path / ".data" / "checkpoints.sqlite"
+    assert settings.brand_voice_path == tmp_path / "brand" / "voice.md"

@@ -25,7 +25,7 @@ def _thread_id(stdout: str) -> str:
     raise AssertionError(f"thread id tidak ditemukan pada output: {stdout!r}")
 
 
-def test_run_then_show_in_a_new_process(workspace, capsys):
+def test_run_then_show_with_a_fresh_checkpointer(workspace, capsys):
     assert main(["run", "--topic", "Riset tool transkrip"]) == 0
     thread_id = _thread_id(capsys.readouterr().out)
 

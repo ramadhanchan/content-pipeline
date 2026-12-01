@@ -6,7 +6,7 @@ from langgraph.checkpoint.base import BaseCheckpointSaver
 from .brandvoice import load_brand_voice
 from .config import Settings
 from .graph import build_graph
-from .state import PipelineState
+from .state import PipelineState, Status
 
 
 class ThreadNotFound(LookupError):
@@ -16,13 +16,13 @@ class ThreadNotFound(LookupError):
 @dataclass(frozen=True)
 class EpisodeRun:
     thread_id: str
-    status: str
+    status: Status
 
 
 @dataclass(frozen=True)
 class ThreadView:
     thread_id: str
-    status: str
+    status: Status
     state: PipelineState
 
 
@@ -42,8 +42,8 @@ def start_episode(
 
 def read_thread(*, checkpointer: BaseCheckpointSaver, thread_id: str) -> ThreadView:
     graph = build_graph(checkpointer=checkpointer)
-    snapshot = graph.get_state(_config(thread_id))
-    if not snapshot.values:
+    values = graph.get_state(_config(thread_id)).values
+    status = values.get("status")
+    if status is None:
         raise ThreadNotFound(f"Thread tidak ditemukan: {thread_id}")
-    values = snapshot.values
-    return ThreadView(thread_id=thread_id, status=values["status"], state=values)
+    return ThreadView(thread_id=thread_id, status=status, state=values)

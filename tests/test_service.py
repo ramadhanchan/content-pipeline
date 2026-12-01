@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -61,13 +62,7 @@ def test_unknown_thread_is_reported(tmp_path):
 
 
 def test_run_requires_brand_voice_before_touching_state(tmp_path):
-    settings = make_settings(tmp_path)
-    settings = Settings(
-        model=settings.model,
-        strong_model=settings.strong_model,
-        checkpoint_path=settings.checkpoint_path,
-        brand_voice_path=tmp_path / "tidak-ada.md",
-    )
+    settings = replace(make_settings(tmp_path), brand_voice_path=tmp_path / "tidak-ada.md")
     checkpointer = InMemorySaver()
 
     with pytest.raises(BrandVoiceMissing):
