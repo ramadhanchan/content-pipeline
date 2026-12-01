@@ -1,0 +1,80 @@
+import json
+from typing import Annotated, TypedDict
+
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, SystemMessage
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.message import add_messages
+
+from .prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
+
+CLAIM_STATUSES = ("didukung", "perlu_verifikasi", "bertentangan")
+
+
+class FactCheckState(TypedDict):
+    messages: Annotated[list, add_messages]
+
+
+def _text_of(content: object) -> str:
+    if isinstance(content, str):
+        return content
+    return json.dumps(content, ensure_ascii=False)
+
+
+def _parse_verdicts(content: object) -> list[dict] | None:
+    try:
+        data = json.loads(_text_of(content))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(data, list) or not data:
+        return None
+    verdicts = []
+    for item in data:
+        if not isinstance(item, dict):
+            return None
+        status = item.get("status")
+        if status not in CLAIM_STATUSES:
+            return None
+        verdicts.append(
+            {
+                "claim": str(item.get("claim", "")),
+                "status": status,
+                "note": str(item.get("note", "")),
+            }
+        )
+    return verdicts
+
+
+def _extract_node(model: BaseChatModel):
+    def extract(state: FactCheckState) -> dict:
+        response = model.invoke([SystemMessage(EXTRACT_SYSTEM), *state["messages"]])
+        return {"messages": [response]}
+
+    return extract
+
+
+def _classify_node(model: BaseChatModel):
+    def classify(state: FactCheckState) -> dict:
+        response = model.invoke([SystemMessage(CLASSIFY_SYSTEM), *state["messages"]])
+        verdicts = _parse_verdicts(response.content)
+        if verdicts is None:
+            verdicts = [
+                {
+                    "claim": _text_of(state["messages"][-1].content),
+                    "status": "perlu_verifikasi",
+                    "note": "Verdict dari model tidak bisa diparse.",
+                }
+            ]
+        return {"messages": [AIMessage(content=json.dumps(verdicts, ensure_ascii=False))]}
+
+    return classify
+
+
+def build_fact_checker(model: BaseChatModel):
+    graph = StateGraph(FactCheckState)
+    graph.add_node("extract", _extract_node(model))
+    graph.add_node("classify", _classify_node(model))
+    graph.add_edge(START, "extract")
+    graph.add_edge("extract", "classify")
+    graph.add_edge("classify", END)
+    return graph.compile()

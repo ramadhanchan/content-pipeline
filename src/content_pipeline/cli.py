@@ -8,6 +8,7 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from .brandvoice import BrandVoiceMissing
 from .config import ConfigError, Settings
+from .models import Models, build_models
 from .service import ThreadNotFound, read_thread, start_episode
 
 
@@ -42,17 +43,19 @@ def _checkpointer(settings: Settings):
         yield saver
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, models: Models | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     try:
         settings = Settings.from_env()
         if args.command == "run":
+            brief = _compose_brief(args)
             with _checkpointer(settings) as checkpointer:
                 run = start_episode(
                     settings=settings,
+                    models=models or build_models(settings),
                     checkpointer=checkpointer,
-                    brief=_compose_brief(args),
+                    brief=brief,
                 )
             print(f"thread: {run.thread_id}")
             print(f"status: {run.status}")

@@ -3,19 +3,23 @@ import json
 import pytest
 
 from content_pipeline.cli import main
+from content_pipeline.models import Models
+from tests.fakes import research_answer, scripted
 
 
 @pytest.fixture
-def workspace(tmp_path, monkeypatch):
-    monkeypatch.chdir(tmp_path)
-    (tmp_path / "brand").mkdir()
-    (tmp_path / "brand" / "voice.md").write_text(
-        "Bicara langsung.", encoding="utf-8"
-    )
+def workspace(project_dir, monkeypatch):
+    monkeypatch.chdir(project_dir)
     monkeypatch.setenv("DEEPSEEK_API_KEY", "dummy")
     monkeypatch.setenv("PIPELINE_MODEL", "deepseek:deepseek-flash")
     monkeypatch.setenv("PIPELINE_MODEL_STRONG", "deepseek:deepseek-v4-pro")
-    return tmp_path
+    return project_dir
+
+
+@pytest.fixture
+def models():
+    model = scripted([research_answer("Catatan riset.")])
+    return Models(default=model, strong=model)
 
 
 def _thread_id(stdout: str) -> str:
@@ -25,8 +29,8 @@ def _thread_id(stdout: str) -> str:
     raise AssertionError(f"thread id tidak ditemukan pada output: {stdout!r}")
 
 
-def test_run_then_show_with_a_fresh_checkpointer(workspace, capsys):
-    assert main(["run", "--topic", "Riset tool transkrip"]) == 0
+def test_run_then_show_with_a_fresh_checkpointer(workspace, models, capsys):
+    assert main(["run", "--topic", "Riset tool transkrip"], models=models) == 0
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert (workspace / ".data" / "checkpoints.sqlite").is_file()
@@ -34,14 +38,15 @@ def test_run_then_show_with_a_fresh_checkpointer(workspace, capsys):
     assert main(["show", "--thread", thread_id]) == 0
     state = json.loads(capsys.readouterr().out)
     assert state["brief"] == "Riset tool transkrip"
+    assert state["research_notes"] == "Catatan riset."
     assert state["status"] == "running"
 
 
-def test_brief_file_is_merged_into_the_brief(workspace, capsys):
+def test_brief_file_is_merged_into_the_brief(workspace, models, capsys):
     notes = workspace / "catatan.md"
     notes.write_text("Sumber: dokumentasi resmi.", encoding="utf-8")
 
-    assert main(["run", "--topic", "Topik A", "--brief", str(notes)]) == 0
+    assert main(["run", "--topic", "Topik A", "--brief", str(notes)], models=models) == 0
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert main(["show", "--thread", thread_id]) == 0
