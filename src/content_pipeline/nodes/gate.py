@@ -2,12 +2,13 @@ from typing import Literal
 
 from langgraph.types import interrupt
 
+from ..errors import PipelineError
 from ..state import PipelineState
 
 MAX_OUTLINE_EDITS = 2
 
 
-class GateDecisionError(RuntimeError):
+class GateDecisionError(PipelineError):
     pass
 
 
@@ -33,28 +34,26 @@ def parse_gate_decision(value: object, allowed: list[str]) -> dict:
 def gate_outline(state: PipelineState) -> dict:
     gate = state.get("gate1") or {}
     edit_count = gate.get("edit_count", 0)
+    feedback = gate.get("feedback") or []
     allowed = (
         ["approve", "reject"]
         if edit_count >= MAX_OUTLINE_EDITS
         else ["approve", "edit", "reject"]
     )
 
-    parsed = parse_gate_decision(
-        interrupt(
-            {
-                "kind": "outline",
-                "angle": state.get("angle", ""),
-                "beats": state.get("outline", []),
-                "allowed": allowed,
-                "edit_count": edit_count,
-            }
-        ),
-        allowed,
-    )
+    proposal = {
+        "kind": "outline",
+        "angle": state.get("angle", ""),
+        "outline": state.get("outline", []),
+        "allowed": allowed,
+        "edit_count": edit_count,
+    }
+    decision = interrupt(proposal)
+    parsed = parse_gate_decision(decision, allowed)
 
     if parsed["decision"] == "reject":
         return {
-            "gate1": {"decision": "reject", "edit_count": edit_count},
+            "gate1": {"decision": "reject", "edit_count": edit_count, "feedback": feedback},
             "status": "rejected",
         }
 
@@ -63,13 +62,13 @@ def gate_outline(state: PipelineState) -> dict:
             "gate1": {
                 "decision": "edit",
                 "edit_count": edit_count + 1,
-                "feedback": [*(gate.get("feedback") or []), parsed["feedback"]],
+                "feedback": [*feedback, parsed["feedback"]],
             },
             "status": "running",
         }
 
     return {
-        "gate1": {"decision": "approve", "edit_count": edit_count},
+        "gate1": {"decision": "approve", "edit_count": edit_count, "feedback": feedback},
         "status": "running",
     }
 

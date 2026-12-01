@@ -18,10 +18,6 @@ class ThreadNotFound(LookupError):
     pass
 
 
-class NoPendingGate(RuntimeError):
-    pass
-
-
 @dataclass(frozen=True)
 class EpisodeRun:
     thread_id: str
@@ -50,6 +46,15 @@ def pending_gate(record) -> dict | None:
     return None
 
 
+def _graph(*, settings: Settings, models: Models, checkpointer, brief: str):
+    return build_graph(
+        checkpointer=checkpointer,
+        models=models,
+        brief=brief,
+        brand_voice=load_brand_voice(settings.brand_voice_path),
+    )
+
+
 def start_episode(
     *,
     settings: Settings,
@@ -57,13 +62,7 @@ def start_episode(
     checkpointer: BaseCheckpointSaver,
     brief: str,
 ) -> EpisodeRun:
-    brand_voice = load_brand_voice(settings.brand_voice_path)
-    graph = build_graph(
-        checkpointer=checkpointer,
-        models=models,
-        brief=brief,
-        brand_voice=brand_voice,
-    )
+    graph = _graph(settings=settings, models=models, checkpointer=checkpointer, brief=brief)
     thread_id = uuid4().hex
     result = graph.invoke({"brief": brief}, _config(thread_id))
     return EpisodeRun(thread_id=thread_id, status=result["status"])
@@ -93,21 +92,17 @@ def resume_episode(
     feedback: str | None = None,
 ) -> ThreadView:
     view = read_thread(checkpointer=checkpointer, thread_id=thread_id)
-    if view.status in TERMINAL_STATUSES:
+    if view.status in TERMINAL_STATUSES or view.gate is None:
         return view
 
-    if view.gate is None:
-        raise NoPendingGate(f"Tidak ada gate tertunda pada Thread {thread_id}")
-
-    payload = {"decision": decision, "feedback": feedback}
-    parse_gate_decision(payload, view.gate["allowed"])
-
-    brand_voice = load_brand_voice(settings.brand_voice_path)
-    graph = build_graph(
-        checkpointer=checkpointer,
+    payload = parse_gate_decision(
+        {"decision": decision, "feedback": feedback}, view.gate.get("allowed", [])
+    )
+    graph = _graph(
+        settings=settings,
         models=models,
+        checkpointer=checkpointer,
         brief=view.state["brief"],
-        brand_voice=brand_voice,
     )
     graph.invoke(Command(resume=payload), _config(thread_id))
     return read_thread(checkpointer=checkpointer, thread_id=thread_id)

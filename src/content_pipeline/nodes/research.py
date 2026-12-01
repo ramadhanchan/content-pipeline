@@ -1,11 +1,12 @@
 import json
 from typing import Callable, cast
 
+from ..errors import PipelineError
 from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
 from ..text import as_text
 
 
-class ResearchOutputError(RuntimeError):
+class ResearchOutputError(PipelineError):
     pass
 
 

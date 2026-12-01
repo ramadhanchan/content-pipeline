@@ -3,6 +3,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping
 
+from .errors import PipelineError
+
 DEFAULT_MODEL = "deepseek:deepseek-flash"
 DEFAULT_STRONG_MODEL = "deepseek:deepseek-v4-pro"
 DEFAULT_CHECKPOINT_PATH = Path(".data") / "checkpoints.sqlite"
@@ -16,7 +18,7 @@ PROVIDER_CREDENTIALS = {
 }
 
 
-class ConfigError(RuntimeError):
+class ConfigError(PipelineError):
     pass
 
 

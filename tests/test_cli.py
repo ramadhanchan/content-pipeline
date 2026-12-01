@@ -91,6 +91,17 @@ def test_resume_edits_the_outline(workspace, models, capsys):
     assert _state_of(capsys.readouterr().out)["angle"] == "Angle B"
 
 
+def test_resume_on_a_finished_thread_exits_zero(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+
+    assert main(["resume", "--thread", thread_id, "--decision", "reject"]) == 0
+    capsys.readouterr()
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "rejected"
+
+
 def test_brief_file_is_merged_into_the_brief(workspace, models, capsys):
     notes = workspace / "catatan.md"
     notes.write_text("Sumber: dokumentasi resmi.", encoding="utf-8")

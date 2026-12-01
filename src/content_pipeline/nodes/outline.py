@@ -5,11 +5,12 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from ..brandvoice import with_brand_voice
 from ..prompts import OUTLINE_SYSTEM
+from ..errors import PipelineError
 from ..state import Beat, PipelineState
 from ..text import as_text
 
 
-class OutlineOutputError(RuntimeError):
+class OutlineOutputError(PipelineError):
     pass
 
 

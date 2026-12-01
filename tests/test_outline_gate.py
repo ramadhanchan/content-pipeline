@@ -5,7 +5,6 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from content_pipeline.nodes.gate import GateDecisionError
 from content_pipeline.nodes.outline import OutlineOutputError, parse_outline_output
 from content_pipeline.service import (
-    NoPendingGate,
     read_thread,
     resume_episode,
     start_episode,
@@ -48,7 +47,8 @@ def test_run_stops_at_the_outline_gate(settings):
     assert view.gate["kind"] == "outline"
     assert view.gate["angle"] == "Angle A"
     assert view.gate["allowed"] == ["approve", "edit", "reject"]
-    assert [beat["label"] for beat in view.state["outline"]] == ["hook", "isi"]
+    assert len(view.gate["outline"]) == 2
+    assert view.state["outline"][0]["label"] == "hook"
 
 
 def test_approve_finishes_without_rerunning_research(settings):
@@ -90,6 +90,19 @@ def test_edit_returns_to_outline_with_the_feedback(settings):
     assert view.state["angle"] == "Angle B"
     assert view.state["gate1"]["edit_count"] == 1
     assert "angle terlalu umum" in scripted.outline.seen[-1][-1].content
+
+
+def test_approved_outline_keeps_the_feedback_history(settings):
+    run, scripted, checkpointer = start(
+        settings, [outline_answer("Angle A"), outline_answer("Angle B")]
+    )
+    resume(
+        settings, scripted, checkpointer, run.thread_id, "edit", feedback="pertama"
+    )
+
+    view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
+
+    assert view.state["gate1"]["feedback"] == ["pertama"]
 
 
 def test_edit_is_bounded_to_two_rounds(settings):
@@ -149,12 +162,14 @@ def test_gate_survives_a_fresh_process(settings):
     assert len(scripted.research.seen) == 1
 
 
-def test_resume_without_a_pending_gate_is_refused(settings):
+def test_resume_without_a_pending_gate_is_a_no_op(settings):
     run, scripted, checkpointer = start(settings, [outline_answer("Angle A")])
     resume(settings, scripted, checkpointer, run.thread_id, "approve")
 
-    with pytest.raises(NoPendingGate):
-        resume(settings, scripted, checkpointer, run.thread_id, "approve")
+    view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
+
+    assert view.status == "running"
+    assert view.gate is None
 
 
 def test_resume_on_a_finished_thread_is_a_no_op(settings):

@@ -8,12 +8,9 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 
 from .brandvoice import BrandVoiceMissing
 from .config import ConfigError, Settings
+from .errors import PipelineError
 from .models import build_models
-from .nodes.gate import GateDecisionError
-from .nodes.outline import OutlineOutputError
-from .nodes.research import ResearchOutputError
 from .service import (
-    NoPendingGate,
     ThreadNotFound,
     read_thread,
     resume_episode,
@@ -96,15 +93,6 @@ def main(argv: list[str] | None = None) -> int:
         if view.gate is not None:
             print("gate: " + json.dumps(view.gate, ensure_ascii=False))
         return 0
-    except (
-        ConfigError,
-        BrandVoiceMissing,
-        ThreadNotFound,
-        NoPendingGate,
-        GateDecisionError,
-        ResearchOutputError,
-        OutlineOutputError,
-        OSError,
-    ) as exc:
+    except (ConfigError, PipelineError, BrandVoiceMissing, ThreadNotFound, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
