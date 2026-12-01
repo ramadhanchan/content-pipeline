@@ -7,7 +7,6 @@ from ..errors import PipelineError
 from ..prompts import HOOKS_SYSTEM
 from ..state import PipelineState
 from ..text import as_text, decode_object
-from .common import feedback_section
 
 HOOK_VARIANTS = 3
 
@@ -41,9 +40,6 @@ def _task_text(state: PipelineState) -> str:
             for unit in script
         ),
     ]
-    feedback = feedback_section(state)
-    if feedback:
-        sections.append(feedback)
     return "\n\n".join(sections)
 
 

@@ -88,16 +88,32 @@ def test_duration_outside_the_range_becomes_a_blocking_issue(settings):
 
     view = approve(settings, outline=[short_outline])
 
-    assert "script" in blocking_stages(view)
+    assert "outline" in blocking_stages(view)
 
 
-def test_checks_are_pure_and_report_each_rule():
+def test_duration_short_of_the_range_is_reported():
     outline = [{"label": "hook", "purpose": "x", "seconds": 10}]
     seo = {"caption": "y" * 5, "hashtags": ["#a"]}
 
     assert [issue["stage"] for issue in check_episode(outline=outline, seo=seo)] == [
-        "script"
+        "outline"
     ]
+
+
+@pytest.mark.parametrize("seconds", [29, 61])
+def test_duration_boundaries_are_enforced(seconds):
+    outline = [{"label": "hook", "purpose": "x", "seconds": seconds}]
+    seo = {"caption": "pendek", "hashtags": ["#a"]}
+
+    assert check_episode(outline=outline, seo=seo) != []
+
+
+@pytest.mark.parametrize("seconds", [30, 60])
+def test_duration_inside_the_range_passes(seconds):
+    outline = [{"label": "hook", "purpose": "x", "seconds": seconds}]
+    seo = {"caption": "pendek", "hashtags": ["#a"]}
+
+    assert check_episode(outline=outline, seo=seo) == []
 
 
 def test_cover_overlay_limit_is_enforced_by_code():
@@ -160,3 +176,44 @@ def test_cover_and_hooks_answers_are_used_by_the_graph(settings):
     }
     assert view.state["seo"]["hashtags"] == ["#aitools", "#produktivitas"]
     assert view.state["script"][0]["beat"] == "hook"
+
+
+def test_checks_keep_model_findings_and_do_not_touch_status():
+    from content_pipeline.nodes.checks import checks_node
+
+    state = {
+        "outline": BEATS,
+        "seo": {"title": "T", "caption": "pendek", "hashtags": ["#a"]},
+        "qa": {
+            "blocking_issues": [
+                {"stage": "qa", "message": "klaim tidak didukung"},
+            ]
+        },
+        "status": "awaiting_publish",
+    }
+
+    result = checks_node(state)
+
+    assert result["qa"]["blocking_issues"] == [
+        {"stage": "qa", "message": "klaim tidak didukung"}
+    ]
+    assert "status" not in result
+
+
+def test_checks_replace_their_own_findings_on_a_second_run():
+    from content_pipeline.nodes.checks import checks_node
+
+    state = {
+        "outline": BEATS,
+        "seo": {"title": "T", "caption": "pendek", "hashtags": ["#a"]},
+        "qa": {
+            "blocking_issues": [
+                {"stage": "seo", "code": "caption_too_long", "message": "lama"},
+                {"stage": "qa", "message": "temuan model"},
+            ]
+        },
+    }
+
+    issues = checks_node(state)["qa"]["blocking_issues"]
+
+    assert [issue.get("stage") for issue in issues] == ["qa"]

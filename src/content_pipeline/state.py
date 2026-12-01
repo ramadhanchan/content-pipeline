@@ -1,4 +1,4 @@
-from typing import Literal, TypedDict, get_args
+from typing import Literal, NotRequired, TypedDict, get_args
 
 Status = Literal[
     "running",
@@ -41,6 +41,7 @@ class GateState(TypedDict, total=False):
 class Issue(TypedDict):
     stage: str
     message: str
+    code: NotRequired[str]
 
 
 class QaReport(TypedDict, total=False):

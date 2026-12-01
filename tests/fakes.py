@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from typing import Iterable
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
@@ -7,15 +7,7 @@ from pydantic import PrivateAttr
 
 from content_pipeline.models import Models
 
-NODE_FIELDS = (
-    "research",
-    "fact_checker",
-    "outline",
-    "script",
-    "hooks",
-    "cover",
-    "seo",
-)
+NODE_FIELDS = tuple(field.name for field in fields(Models))
 
 
 class FakeToolCallingModel(GenericFakeChatModel):
@@ -77,7 +69,7 @@ BEATS = [
 
 def outline_answer(angle: str = "Angle pertama", beats: list[dict] | None = None) -> AIMessage:
     return AIMessage(
-        content=json_payload({"angle": angle, "beats": beats or BEATS})
+        content=json_payload({"angle": angle, "beats": BEATS if beats is None else beats})
     )
 
 
@@ -101,18 +93,18 @@ HOOKS = [
 
 
 def hooks_answer(hooks: list[str] | None = None) -> AIMessage:
-    return AIMessage(content=json_payload({"hooks": hooks or HOOKS}))
+    return AIMessage(content=json_payload({"hooks": HOOKS if hooks is None else hooks}))
 
 
 COVER = {"prompt": "Meja kerja rapi dengan laptop terbuka.", "overlay_text": "Rapat tanpa catatan"}
 
 
 def cover_answer(cover: dict | None = None) -> AIMessage:
-    return AIMessage(content=json_payload(cover or COVER))
+    return AIMessage(content=json_payload(COVER if cover is None else cover))
 
 
 def seo_answer(seo: dict | None = None) -> AIMessage:
-    payload = seo or {
+    payload = seo if seo is not None else {
         "title": "Transkrip rapat otomatis",
         "caption": "Coba alur ini untuk transkrip rapat.",
         "hashtags": ["#aitools", "#produktivitas"],

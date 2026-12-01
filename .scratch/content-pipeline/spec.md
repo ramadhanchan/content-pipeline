@@ -168,6 +168,6 @@ Tidak ada seam ketiga. Node individual tidak dites terpisah karena perilakunya h
 
 **Dependency yang ikut terpasang tanpa dipakai.** `deepagents 0.7.43` mewajibkan `langchain-anthropic` dan `langchain-google-genai`. Keduanya masuk ke environment meskipun provider yang dipakai DeepSeek, dan ini tidak bisa dihindari tanpa mem-fork paket. Konsekuensi praktisnya: paket provider untuk provider lain (openai, dst.) tetap harus ditambah manual bila env diganti, sedangkan Anthropic tidak perlu ditambah.
 
-**Asumsi.** Tiga varian hook; teks overlay cover maksimal lima kata; durasi script 30–60 detik; bahasa output Indonesia dengan istilah teknis dibiarkan Inggris bila lebih tepat; publish berupa stub yang menulis file lokal; `brand/voice.md` disediakan manusia dari template.
+**Asumsi.** Tiga varian hook; teks overlay cover maksimal lima kata; durasi 30–60 detik; caption maksimal 300 karakter; hashtag maksimal 5; bahasa output Indonesia dengan istilah teknis dibiarkan Inggris bila lebih tepat; publish berupa stub yang menulis file lokal; `brand/voice.md` disediakan manusia dari template.
 
 **Kandidat ADR.** (1) Batas harness per node — Deep Agent hanya di riset dan QA. (2) State sebagai sumber kebenaran, disk hanya ekspor. (3) Brand voice sebagai file read-only, bukan memori yang bisa ditulis agent. Semuanya sulit dibalik, mengejutkan tanpa konteks, dan hasil trade-off nyata; belum ada yang ditulis.
