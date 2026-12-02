@@ -7,6 +7,7 @@ from content_pipeline.nodes.gate import GateDecisionError
 from content_pipeline.service import resume_episode, start_episode
 from content_pipeline.tools import (
     PUBLISH_FILENAME,
+    PUBLISH_RESULT_PREFIX,
     make_publish_episode_tool,
     validate_publish_args,
 )
@@ -166,7 +167,7 @@ def test_publish_tool_is_idempotent(tmp_path):
     tool = make_publish_episode_tool(tmp_path)
 
     first = tool.invoke({"title": "Judul", "caption": "Caption"})
-    target = Path(first)
+    target = Path(first.removeprefix(PUBLISH_RESULT_PREFIX))
     target.write_text("sentinel", encoding="utf-8")
     second = tool.invoke({"title": "Judul lain", "caption": "Caption lain"})
 

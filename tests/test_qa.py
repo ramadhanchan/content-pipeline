@@ -10,6 +10,7 @@ from content_pipeline.nodes.qa import (
     parse_qa_output,
 )
 from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
+from content_pipeline.service import read_thread
 from tests.fakes import (
     BEATS,
     cover_answer,
@@ -143,12 +144,14 @@ def test_blocking_after_the_retry_ends_needs_revision(settings):
 
 def test_publish_is_never_reached_on_the_failure_paths(settings):
     passed, _ = approved(settings)
-    failed, _ = approved(
+    failed, failed_models = approved(
         settings, **retry_path(qa=[BLOCKING, BLOCKING])
     )
 
-    assert "publish" not in passed.state
     assert "publish" not in failed.state
+    assert len(failed_models.seen("publish")) == 0
+    assert not (settings.workspace_root / failed.thread_id / "publish").exists()
+    assert not (settings.workspace_root / passed.thread_id / "publish").exists()
 
 
 def test_model_cannot_set_the_final_status(settings):
@@ -209,16 +212,19 @@ def test_style_editor_is_available_and_used_by_qa(settings):
     assert any("Narasi isi yang lebih tenang" in result for result in reported)
 
 
-def test_unparseable_qa_report_becomes_a_blocking_issue(settings):
-    view, _ = approved(
+def test_unparseable_qa_report_fails_the_run(settings):
+    run, scripted, checkpointer = start(
         settings,
-        **retry_path(qa=[AIMessage("bukan json"), AIMessage("bukan json")]),
+        research=RESEARCH,
+        outline=[outline_answer()],
+        **package(qa=[AIMessage("bukan json")]),
     )
 
-    assert view.status == "needs_revision"
-    assert [issue.get("code") for issue in view.state["qa"]["blocking_issues"]] == [
-        "qa_report_invalid"
-    ]
+    with pytest.raises(QaOutputError):
+        resume(settings, scripted, checkpointer, run.thread_id, "approve")
+
+    view = read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
+    assert view.status == "running"
 
 
 def test_revised_beat_must_exist_in_the_outline():

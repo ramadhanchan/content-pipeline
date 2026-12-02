@@ -18,7 +18,7 @@ Skrip siap pakai: `scripts/smoke_deepseek.py`.
 1. Isi `DEEPSEEK_API_KEY` di `.env`.
 2. Jalankan node terstruktur (outline, script, hooks, cover, seo, checks):
    `uv run --env-file .env python scripts/smoke_deepseek.py`
-3. Tambahkan `--deep` untuk ikut menjalankan Deep Agent research dan qa (panggilan lebih banyak).
+3. Tambahkan `--deep` untuk ikut menjalankan Deep Agent research dan qa; `--probe-thinking` membandingkan seo dengan thinking dimatikan; `--publish` menguji node publish (panggilan lebih banyak).
 4. Catat keluaran tabel, bagian "Metode structured output", dan bagian "Thinking mode" di bawah ini.
 
 ## Hasil
@@ -26,7 +26,8 @@ Skrip siap pakai: `scripts/smoke_deepseek.py`.
 Dijalankan 2026-12-02 terhadap model asli.
 
 - `outline`, `script`, `hooks`, `cover`, `seo` lolos validasi; `checks` lolos sebagai kode murni.
-- Dengan `--deep`, `research` dan `qa` juga lolos, termasuk delegasi subagent, tanpa error 400.
+- Dengan `--deep`, `research` dan `qa` juga lolos tanpa error 400. Pemakaian subagent spesifik diverifikasi oleh test dengan model palsu, bukan oleh smoke test ini.
+- Node `publish` diuji lewat `--publish` (persetujuan otomatis) dan menulis berkas publish.
 - Metode structured output yang dipakai: prompt JSON + parser kode. Tidak memakai `with_structured_output`, `json_schema`, `json_mode`, atau function calling.
 - Thinking mode menyala di kedua tier. Dengan `extra_body={"thinking": {"type": "disabled"}}`, `seo` turun dari sekitar 2,5 detik ke 0,9 detik, `reasoning_content` hilang, dan keluaran tetap lolos validasi.
 - Temuan yang diperbaiki: model menyalin durasi ke label Beat (`Hook (3s)`); prompt kini memisahkan label dari durasi dan parser menoleransi sufiks durasi.

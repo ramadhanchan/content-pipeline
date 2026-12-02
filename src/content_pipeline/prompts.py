@@ -110,6 +110,11 @@ Jawaban akhir HARUS satu array JSON tanpa teks lain di luarnya:
 [{"beat": "...", "vo": "...", "on_screen": "..."}]
 """
 
+PUBLISH_APPROVAL_DESCRIPTION = (
+    "Episode siap dipublikasikan. Setujui untuk menulis Paket "
+    "ke folder publish Thread ini."
+)
+
 PUBLISH_SYSTEM = """Kamu menjalankan satu langkah publikasi Episode yang sudah disetujui manusia.
 
 Tugasmu: panggil tool publish_episode tepat sekali dengan judul dan caption yang diberikan.

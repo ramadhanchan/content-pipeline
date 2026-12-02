@@ -41,12 +41,9 @@ def build_graph(
         style_editor_model=models.style_editor,
         brand_voice=brand_voice,
     )
-    publish_executions: list[str] = []
     publish_agent = build_publish_agent(
         model=models.publish,
-        tool=make_publish_episode_tool(
-            Path(workspace_root) / thread_id, publish_executions
-        ),
+        tool=make_publish_episode_tool(Path(workspace_root) / thread_id),
     )
 
     graph = StateGraph(PipelineState)
@@ -60,7 +57,7 @@ def build_graph(
     graph.add_node("checks", checks_node)
     graph.add_node("qa", make_qa_node(qa_agent))
     graph.add_node("finalize", make_finalize_node(workspace_root, thread_id))
-    graph.add_node("publish", make_publish_node(publish_agent, publish_executions))
+    graph.add_node("publish", make_publish_node(publish_agent))
 
     graph.add_edge(START, "research")
     graph.add_edge("research", "outline")

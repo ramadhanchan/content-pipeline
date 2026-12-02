@@ -1,4 +1,5 @@
 from ..state import PipelineState
+from ..text import issue_lines
 
 
 def feedback_section(state: PipelineState) -> str:
@@ -12,6 +13,4 @@ def qa_feedback_section(state: PipelineState) -> str:
     issues = (state.get("qa") or {}).get("blocking_issues") or []
     if not issues:
         return ""
-    return "Temuan QA yang wajib diperbaiki:\n" + "\n".join(
-        f"- [{issue['stage']}] {issue['message']}" for issue in issues
-    )
+    return "Temuan QA yang wajib diperbaiki:\n" + "\n".join(issue_lines(issues))

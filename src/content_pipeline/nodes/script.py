@@ -6,7 +6,7 @@ from ..brandvoice import with_brand_voice
 from ..errors import PipelineError
 from ..prompts import SCRIPT_SYSTEM
 from ..state import Beat, BeatScript, PipelineState
-from ..text import as_text, beat_key, decode_object
+from ..text import as_text, beat_key, beat_lines, decode_object
 from .common import feedback_section, qa_feedback_section
 
 
@@ -58,11 +58,7 @@ def _task_text(state: PipelineState) -> str:
     beats = state.get("outline") or []
     sections = [
         f"Angle:\n{state.get('angle', '')}",
-        "Beat:\n"
-        + "\n".join(
-            f"- Label: {beat['label']} | Durasi: {beat['seconds']}s | Tujuan: {beat['purpose']}"
-            for beat in beats
-        ),
+        "Beat:\n" + "\n".join(beat_lines(beats)),
     ]
     if state.get("research_notes"):
         sections.append(f"Catatan riset:\n{state['research_notes']}")

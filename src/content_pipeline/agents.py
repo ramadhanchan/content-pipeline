@@ -7,6 +7,7 @@ from langchain_core.tools import BaseTool
 from .brandvoice import with_brand_voice
 from .prompts import (
     FACT_CHECKER_DESCRIPTION,
+    PUBLISH_APPROVAL_DESCRIPTION,
     PUBLISH_SYSTEM,
     QA_SYSTEM,
     RESEARCH_SYSTEM,
@@ -66,7 +67,9 @@ def build_qa_agent(
     )
 
 
-def build_publish_agent(*, model: BaseChatModel, tool: BaseTool):
+def build_publish_agent(
+    *, model: BaseChatModel, tool: BaseTool, checkpointer=None
+):
     return create_agent(
         model=model,
         tools=[tool],
@@ -76,12 +79,10 @@ def build_publish_agent(*, model: BaseChatModel, tool: BaseTool):
                 {
                     "publish_episode": {
                         "allowed_decisions": ["approve", "edit", "reject"],
-                        "description": (
-                            "Episode siap dipublikasikan. Setujui untuk menulis Paket "
-                            "ke folder publish Thread ini."
-                        ),
+                        "description": PUBLISH_APPROVAL_DESCRIPTION,
                     }
                 }
             )
         ],
+        checkpointer=checkpointer,
     )

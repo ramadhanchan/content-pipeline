@@ -3,11 +3,9 @@ from typing import Callable
 from ..checks import CHECK_CODES
 from ..errors import PipelineError
 from ..state import Beat, BeatScript, Issue, PipelineState, QaReport
-from ..text import as_text, beat_key, decode_object
+from ..text import as_text, beat_key, beat_lines, decode_object, issue_lines
 
 MAX_QA_RETRIES = 1
-
-QA_INVALID_CODE = "qa_report_invalid"
 
 
 class QaOutputError(PipelineError):
@@ -95,13 +93,7 @@ def _task_text(state: PipelineState) -> str:
 
     outline = state.get("outline") or []
     if outline:
-        sections.append(
-            "Beat:\n"
-            + "\n".join(
-                f"- Label: {beat['label']} | Durasi: {beat['seconds']}s | Tujuan: {beat['purpose']}"
-                for beat in outline
-            )
-        )
+        sections.append("Beat:\n" + "\n".join(beat_lines(outline)))
 
     claims = state.get("claims") or []
     if claims:
@@ -144,7 +136,7 @@ def _task_text(state: PipelineState) -> str:
     if existing:
         sections.append(
             "Masalah blocking deterministik yang sudah ditemukan kode:\n"
-            + "\n".join(f"- [{issue['stage']}] {issue['message']}" for issue in existing)
+            + "\n".join(issue_lines(existing))
         )
 
     return "\n\n".join(sections)
@@ -160,19 +152,9 @@ def make_qa_node(agent) -> Callable[[PipelineState], dict]:
         deterministic = [
             issue for issue in previous if issue.get("code") in CHECK_CODES
         ]
-        try:
-            report = parse_qa_output(
-                as_text(result["messages"][-1].content), state.get("outline") or []
-            )
-        except QaOutputError as exc:
-            report = {
-                "blocking_issues": [
-                    {"stage": "qa", "code": QA_INVALID_CODE, "message": str(exc)}
-                ],
-                "advisory_issues": [],
-                "revised_beats": [],
-            }
-
+        report = parse_qa_output(
+            as_text(result["messages"][-1].content), state.get("outline") or []
+        )
         blocking = deterministic + report["blocking_issues"]
         qa: QaReport = {
             "blocking_issues": blocking,

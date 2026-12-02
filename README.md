@@ -55,7 +55,7 @@ uv run --env-file .env python -m content_pipeline resume \
 
 - `.data/checkpoints.sqlite` — checkpoint Thread.
 - `.data/workspaces/<thread-id>/package.md` — Paket yang bisa dibaca manusia.
-- `.data/workspaces/<thread-id>/publish/episode.md` — hasil publish dummy.
+- `.data/workspaces/<thread-id>/publish/episode.md` — berkas publish dummy.
 
 ## Test
 
@@ -72,6 +72,7 @@ Memakai kredit API. Jalankan setelah `.env` berisi kredensial:
 ```bash
 uv run --env-file .env python scripts/smoke_deepseek.py
 uv run --env-file .env python scripts/smoke_deepseek.py --deep --probe-thinking
+uv run --env-file .env python scripts/smoke_deepseek.py --publish
 ```
 
-`--deep` menambah Deep Agent `research` dan `qa`; `--probe-thinking` membandingkan `seo` dengan thinking dimatikan.
+`--deep` menambah Deep Agent `research` dan `qa`; `--probe-thinking` membandingkan `seo` dengan thinking dimatikan; `--publish` hanya menguji node publish lewat persetujuan otomatis.

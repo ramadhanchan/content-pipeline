@@ -58,12 +58,12 @@ def _gate_payload(value: object, values: dict) -> dict | None:
     }
 
 
-def pending_gate(record, values: dict | None = None) -> dict | None:
+def pending_gate(record, values: dict) -> dict | None:
     for _task_id, channel, value in record.pending_writes or []:
         if channel != "__interrupt__":
             continue
         for item in value:
-            payload = _gate_payload(item.value, values or {})
+            payload = _gate_payload(item.value, values)
             if payload is not None:
                 return payload
     return None

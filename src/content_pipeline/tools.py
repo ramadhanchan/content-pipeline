@@ -6,6 +6,7 @@ from .checks import MAX_CAPTION_CHARS
 
 MAX_TITLE_CHARS = 120
 PUBLISH_FILENAME = "episode.md"
+PUBLISH_RESULT_PREFIX = "published:"
 
 
 def _validated_text(value: object, label: str, max_chars: int) -> str:
@@ -24,9 +25,7 @@ def validate_publish_args(args: dict) -> dict:
     }
 
 
-def make_publish_episode_tool(
-    thread_dir: Path, executions: list[str] | None = None
-) -> BaseTool:
+def make_publish_episode_tool(thread_dir: Path) -> BaseTool:
     publish_dir = Path(thread_dir) / "publish"
     target = publish_dir / PUBLISH_FILENAME
 
@@ -47,9 +46,7 @@ def make_publish_episode_tool(
                 encoding="utf-8",
             )
 
-        if executions is not None:
-            executions.append(str(target))
-        return str(target)
+        return f"{PUBLISH_RESULT_PREFIX}{target}"
 
     return publish_episode
 

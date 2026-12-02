@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from .state import PipelineState
+from .text import issue_lines
 
 PACKAGE_FILENAME = "package.md"
 
@@ -40,9 +41,7 @@ def render_package(state: PipelineState) -> str:
     blocking = (state.get("qa") or {}).get("blocking_issues") or []
     if blocking:
         lines.extend(["", "## Catatan QA"])
-        lines.extend(
-            f"- [{issue['stage']}] {issue['message']}" for issue in blocking
-        )
+        lines.extend(issue_lines(blocking))
 
     return "\n".join(lines).rstrip() + "\n"
 

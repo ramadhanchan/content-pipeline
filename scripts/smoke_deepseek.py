@@ -11,6 +11,7 @@ Jalankan setelah kredensial diisi:
 
 import argparse
 import sys
+import tempfile
 import time
 import traceback
 from pathlib import Path
@@ -18,8 +19,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from langchain.chat_models import init_chat_model
+from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.types import Command
 
-from content_pipeline.agents import build_qa_agent, build_research_agent
+from content_pipeline.agents import (
+    build_publish_agent,
+    build_qa_agent,
+    build_research_agent,
+)
 from content_pipeline.brandvoice import load_brand_voice
 from content_pipeline.config import Settings
 from content_pipeline.errors import PipelineError
@@ -32,6 +39,7 @@ from content_pipeline.nodes.qa import make_qa_node
 from content_pipeline.nodes.research import make_research_node
 from content_pipeline.nodes.script import make_script_node
 from content_pipeline.nodes.seo import make_seo_node
+from content_pipeline.tools import PUBLISH_FILENAME, make_publish_episode_tool
 
 
 class Recorder:
@@ -94,6 +102,51 @@ def _run(name, label, fn, state, results):
     return ok
 
 
+def _smoke_publish(settings: Settings, models: Models) -> int:
+    with tempfile.TemporaryDirectory(prefix="smoke-publish-") as directory:
+        thread_dir = Path(directory) / "thread"
+        agent = build_publish_agent(
+            model=models.publish,
+            tool=make_publish_episode_tool(thread_dir),
+            checkpointer=InMemorySaver(),
+        )
+        config = {"configurable": {"thread_id": "smoke-publish"}}
+        started = time.perf_counter()
+        first = agent.invoke(
+            {
+                "messages": [
+                    {
+                        "role": "user",
+                        "content": (
+                            "Episode siap dipublikasikan.\n\n"
+                            "Judul: Smoke test publish\n"
+                            "Caption: Contoh caption dummy untuk smoke test.\n\n"
+                            "Panggil publish_episode dengan judul dan caption di atas."
+                        ),
+                    }
+                ]
+            },
+            config,
+        )
+        if not first.get("__interrupt__"):
+            print("publish      GAGAL: model tidak meminta persetujuan")
+            return 1
+
+        agent.invoke(
+            Command(resume={"decisions": [{"type": "approve"}]}), config
+        )
+        elapsed = time.perf_counter() - started
+        target = thread_dir / "publish" / PUBLISH_FILENAME
+        ok = target.is_file() and "Smoke test publish" in target.read_text(
+            encoding="utf-8"
+        )
+        print(
+            f"publish      {settings.model:<28} {'ok' if ok else 'GAGAL':<6} "
+            f"{elapsed:6.1f}s  {target if ok else 'file tidak tertulis'}"
+        )
+        return 0 if ok else 1
+
+
 def _thinking_note(recorder: Recorder | None) -> str:
     if recorder is None or recorder.last is None:
         return "tidak ada respons"
@@ -125,6 +178,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Jalankan ulang node seo dengan thinking dimatikan (satu panggilan tambahan)",
     )
+    parser.add_argument(
+        "--publish",
+        action="store_true",
+        help="Hanya jalankan smoke test node publish dengan persetujuan otomatis",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -134,6 +192,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc}", file=sys.stderr)
         return 1
     models: Models = build_models(settings)
+    if args.publish:
+        return _smoke_publish(settings, models)
+
     brief = Path(args.brief).read_text(encoding="utf-8").strip()
 
     recorders = {
