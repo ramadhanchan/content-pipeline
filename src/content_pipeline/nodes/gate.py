@@ -4,6 +4,7 @@ from langgraph.types import interrupt
 
 from ..errors import PipelineError
 from ..state import PipelineState
+from ..tools import validate_publish_args
 
 MAX_OUTLINE_EDITS = 2
 
@@ -29,6 +30,39 @@ def parse_gate_decision(value: object, allowed: list[str]) -> dict:
         return {"decision": "edit", "feedback": feedback}
 
     return {"decision": decision}
+
+
+def parse_publish_decision(
+    decision: str, args: dict | None, gate: dict
+) -> dict:
+    allowed = gate.get("allowed") or []
+    if decision not in allowed:
+        raise GateDecisionError(
+            f"Keputusan {decision!r} tidak diizinkan di gate publish; pilihan: {allowed}"
+        )
+
+    if decision == "approve":
+        return {"decisions": [{"type": "approve"}]}
+    if decision == "reject":
+        return {"decisions": [{"type": "reject"}]}
+
+    if not isinstance(args, dict) or not args:
+        raise GateDecisionError(
+            "Keputusan edit publish membutuhkan argumen JSON lewat --args-file"
+        )
+    try:
+        edited = validate_publish_args(args)
+    except ValueError as exc:
+        raise GateDecisionError(f"Argumen publish tidak valid: {exc}") from exc
+
+    return {
+        "decisions": [
+            {
+                "type": "edit",
+                "edited_action": {"name": gate.get("tool"), "args": edited},
+            }
+        ]
+    }
 
 
 def gate_outline(state: PipelineState) -> dict:

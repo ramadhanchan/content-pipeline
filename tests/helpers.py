@@ -1,3 +1,4 @@
+from langchain_core.messages import AIMessage
 from langgraph.checkpoint.memory import InMemorySaver
 
 from content_pipeline.service import (
@@ -7,6 +8,8 @@ from content_pipeline.service import (
 from tests.fakes import (
     cover_answer,
     hooks_answer,
+    publish_call,
+    qa_answer,
     script_answer,
     scripted_models,
     seo_answer,
@@ -19,6 +22,8 @@ def package(**overrides) -> dict:
         "hooks": [hooks_answer()],
         "cover": [cover_answer()],
         "seo": [seo_answer()],
+        "qa": [qa_answer()],
+        "publish": [publish_call(), AIMessage(content="Publikasi selesai.")],
     }
     scripts.update(overrides)
     return scripts
@@ -36,7 +41,9 @@ def start(settings, *, brief="Topik X", **scripts):
     return run, scripted, checkpointer
 
 
-def resume(settings, scripted, checkpointer, thread_id, decision, feedback=None):
+def resume(
+    settings, scripted, checkpointer, thread_id, decision, feedback=None, args=None
+):
     return resume_episode(
         settings=settings,
         models=scripted.models,
@@ -44,4 +51,5 @@ def resume(settings, scripted, checkpointer, thread_id, decision, feedback=None)
         thread_id=thread_id,
         decision=decision,
         feedback=feedback,
+        args=args,
     )

@@ -110,3 +110,23 @@ def seo_answer(seo: dict | None = None) -> AIMessage:
         "hashtags": ["#aitools", "#produktivitas"],
     }
     return AIMessage(content=json_payload(payload))
+
+
+def publish_call(
+    title: str = "Transkrip rapat otomatis",
+    caption: str = "Coba alur ini untuk transkrip rapat.",
+    call_id: str = "call_publish",
+) -> AIMessage:
+    return tool_call(
+        "publish_episode", {"title": title, "caption": caption}, call_id
+    )
+
+
+def qa_answer(report: dict | None = None) -> AIMessage:
+    payload = {
+        "blocking_issues": [],
+        "advisory_issues": [],
+        "revised_beats": [],
+    }
+    payload.update(report or {})
+    return AIMessage(content=json_payload(payload))

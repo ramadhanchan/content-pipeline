@@ -66,7 +66,7 @@ def test_resume_approves_the_outline(workspace, models, capsys):
     thread_id = _thread_id(capsys.readouterr().out)
 
     assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
-    assert _status(capsys.readouterr().out) == "running"
+    assert _status(capsys.readouterr().out) == "awaiting_publish"
 
 
 def test_resume_edits_the_outline(workspace, models, capsys):
@@ -91,6 +91,81 @@ def test_resume_edits_the_outline(workspace, models, capsys):
 
     assert main(["show", "--thread", thread_id]) == 0
     assert _state_of(capsys.readouterr().out)["angle"] == "Angle B"
+
+
+def test_resume_edits_publish_arguments_from_a_file(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "awaiting_publish"
+
+    args_file = workspace / "args.json"
+    args_file.write_text(
+        json.dumps({"title": "Judul edit", "caption": "Caption edit."}),
+        encoding="utf-8",
+    )
+
+    assert (
+        main(
+            [
+                "resume",
+                "--thread",
+                thread_id,
+                "--decision",
+                "edit",
+                "--args-file",
+                str(args_file),
+            ]
+        )
+        == 0
+    )
+    assert _status(capsys.readouterr().out) == "published"
+
+    published = (
+        workspace / ".data" / "workspaces" / thread_id / "publish" / "episode.md"
+    )
+    assert published.read_text(encoding="utf-8") == "# Judul edit\n\nCaption edit.\n"
+
+
+def test_resume_with_an_invalid_args_file_exits_non_zero(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    capsys.readouterr()
+
+    args_file = workspace / "args.json"
+    args_file.write_text("bukan json", encoding="utf-8")
+
+    assert (
+        main(
+            [
+                "resume",
+                "--thread",
+                thread_id,
+                "--decision",
+                "edit",
+                "--args-file",
+                str(args_file),
+            ]
+        )
+        == 1
+    )
+    assert "JSON" in capsys.readouterr().err
+
+
+def test_resume_after_publish_exits_zero(workspace, models, capsys):
+    assert main(["run", "--topic", "Topik A"]) == 0
+    thread_id = _thread_id(capsys.readouterr().out)
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "awaiting_publish"
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "published"
+
+    assert main(["resume", "--thread", thread_id, "--decision", "approve"]) == 0
+    assert _status(capsys.readouterr().out) == "published"
 
 
 def test_resume_on_a_finished_thread_exits_zero(workspace, models, capsys):

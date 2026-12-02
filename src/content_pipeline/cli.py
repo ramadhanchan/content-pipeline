@@ -35,8 +35,21 @@ def build_parser() -> argparse.ArgumentParser:
         "--decision", required=True, choices=["approve", "edit", "reject"]
     )
     resume.add_argument("--feedback", help="Catatan perbaikan untuk keputusan edit")
+    resume.add_argument(
+        "--args-file", help="Berkas JSON argumen publish untuk keputusan edit"
+    )
 
     return parser
+
+
+def _read_args_file(path: str) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ConfigError(f"Args publish bukan JSON yang valid: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ConfigError("Args publish harus berupa objek JSON")
+    return data
 
 
 def _compose_brief(args: argparse.Namespace) -> str:
@@ -75,6 +88,9 @@ def main(argv: list[str] | None = None) -> int:
                 return 0
 
             if args.command == "resume":
+                publish_args = (
+                    _read_args_file(args.args_file) if args.args_file else None
+                )
                 view = resume_episode(
                     settings=settings,
                     models=build_models(settings),
@@ -82,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
                     thread_id=args.thread,
                     decision=args.decision,
                     feedback=args.feedback,
+                    args=publish_args,
                 )
                 print(f"thread: {view.thread_id}")
                 print(f"status: {view.status}")

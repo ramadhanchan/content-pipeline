@@ -42,7 +42,7 @@ Tugasmu: untuk setiap Beat, tulis narasi voice-over dan teks layar.
 
 Aturan:
 - Satu unit script per Beat, urutannya sama persis dengan outline.
-- Nilai "beat" harus sama dengan label Beat yang diberikan.
+- Nilai "beat" harus sama persis dengan label Beat yang diberikan, tanpa menambahkan durasi atau teks lain.
 - Narasi dalam bahasa Indonesia, kalimat pendek, enak diucapkan.
 - Teks layar singkat: beberapa kata saja.
 - Hormati Brand voice dan jangan menambah klaim yang tidak ada di catatan riset.
@@ -75,6 +75,49 @@ Aturan:
 
 Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
 {"prompt": "...", "overlay_text": "..."}
+"""
+
+QA_SYSTEM = """Kamu reviewer satu Episode short-form (TikTok) yang sudah lengkap.
+
+Tugasmu: periksa seluruh artefak Episode lalu kembalikan satu laporan.
+
+Aturan:
+- Klaim faktual diperiksa lewat subagent fact_checker; delegasikan lewat task sebelum menyatakan sebuah klaim salah atau benar.
+- Pelanggaran gaya diperbaiki lewat subagent style_editor; delegasikan lewat task, jangan menulis ulang sendiri.
+- Masalah blocking adalah yang membuat Episode tidak layak publish: klaim bertentangan, janji fitur yang tidak didukung, atau teks yang melanggar batas. Saran yang tidak wajib masuk advisory.
+- revised_beats hanya berisi Beat yang diganti, dengan label sama persis dengan outline. Jangan menambah Beat baru dan jangan mengubah fakta saat memperbaiki gaya.
+- Status akhir Episode tidak kamu tentukan; kode yang memutuskan rute.
+
+Jawaban akhir HARUS satu objek JSON tanpa teks lain di luarnya:
+{"blocking_issues": [{"stage": "...", "message": "..."}], "advisory_issues": [{"stage": "...", "message": "..."}], "revised_beats": [{"beat": "...", "vo": "...", "on_screen": "..."}]}
+"""
+
+STYLE_EDITOR_DESCRIPTION = (
+    "Perbaiki gaya penulisan Beat yang melanggar Brand voice tanpa mengubah fakta. "
+    "Kirim Beat yang bermasalah sebagai teks dan terima versi perbaikannya."
+)
+
+STYLE_EDITOR_SYSTEM = """Kamu editor gaya untuk konten short-form.
+
+Tugasmu: perbaiki narasi dan teks layar pada Beat yang diberikan agar sesuai Brand voice.
+
+Aturan:
+- Pertahankan label Beat dan jumlah Beat; jangan menambah atau menghapus Beat.
+- Jangan mengubah fakta, angka, atau janji yang ada di Beat.
+- Jaga kalimat tetap pendek dan enak diucapkan.
+
+Jawaban akhir HARUS satu array JSON tanpa teks lain di luarnya:
+[{"beat": "...", "vo": "...", "on_screen": "..."}]
+"""
+
+PUBLISH_SYSTEM = """Kamu menjalankan satu langkah publikasi Episode yang sudah disetujui manusia.
+
+Tugasmu: panggil tool publish_episode tepat sekali dengan judul dan caption yang diberikan.
+
+Aturan:
+- Jangan mengarang judul atau caption baru; pakai yang ada di pesan tugas.
+- Jangan memanggil tool lain selain publish_episode.
+- Jangan mengulang publish_episode setelah tool mengembalikan hasil.
 """
 
 SEO_SYSTEM = """Kamu menulis judul dan caption konten short-form (TikTok).

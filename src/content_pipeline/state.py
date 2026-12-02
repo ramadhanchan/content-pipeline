@@ -79,4 +79,5 @@ class PipelineState(TypedDict, total=False):
     qa: QaReport
     qa_retry_count: int
     status: Status
+    package_path: str
     publish: PublishResult

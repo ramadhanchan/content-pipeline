@@ -33,11 +33,12 @@ def test_approve_moves_on_to_the_script(settings):
 
     view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
 
-    assert view.status == "running"
+    assert view.status == "awaiting_publish"
     assert view.state["gate1"]["decision"] == "approve"
     assert len(scripted.seen("research")) == 1
     assert len(view.state["script"]) == 2
-    assert view.gate is None
+    assert view.gate is not None
+    assert view.gate["kind"] == "publish"
 
 
 def test_reject_ends_the_episode(settings):
@@ -147,21 +148,9 @@ def test_gate_survives_a_fresh_process(settings):
             decision="approve",
         )
 
-    assert resumed.status == "running"
+    assert resumed.status == "awaiting_publish"
     assert resumed.state["gate1"]["decision"] == "approve"
     assert len(scripted.seen("research")) == 1
-
-
-def test_resume_without_a_pending_gate_is_a_no_op(settings):
-    run, scripted, checkpointer = start(
-        settings, research=RESEARCH, outline=[outline_answer("Angle A")], **package()
-    )
-    resume(settings, scripted, checkpointer, run.thread_id, "approve")
-
-    view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
-
-    assert view.status == "running"
-    assert view.gate is None
 
 
 def test_resume_on_a_finished_thread_is_a_no_op(settings):

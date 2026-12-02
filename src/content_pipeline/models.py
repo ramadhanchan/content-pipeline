@@ -15,6 +15,9 @@ class Models:
     hooks: BaseChatModel
     cover: BaseChatModel
     seo: BaseChatModel
+    qa: BaseChatModel
+    style_editor: BaseChatModel
+    publish: BaseChatModel
 
 
 def build_models(settings: Settings) -> Models:
@@ -26,4 +29,7 @@ def build_models(settings: Settings) -> Models:
         hooks=init_chat_model(settings.model),
         cover=init_chat_model(settings.model),
         seo=init_chat_model(settings.model),
+        qa=init_chat_model(settings.strong_model),
+        style_editor=init_chat_model(settings.strong_model),
+        publish=init_chat_model(settings.model),
     )

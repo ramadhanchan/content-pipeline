@@ -48,3 +48,4 @@ def test_default_paths_anchor_at_project_root(tmp_path, monkeypatch):
 
     assert settings.checkpoint_path == tmp_path / ".data" / "checkpoints.sqlite"
     assert settings.brand_voice_path == tmp_path / "brand" / "voice.md"
+    assert settings.workspace_root == tmp_path / ".data" / "workspaces"

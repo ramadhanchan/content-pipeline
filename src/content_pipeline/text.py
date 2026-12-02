@@ -1,6 +1,13 @@
 import json
+import re
 
 from .errors import PipelineError
+
+_DURATION_SUFFIX = re.compile(r"\s*\(\s*\d+\s*(?:s|detik)?\s*\)\s*$")
+
+
+def beat_key(label: str) -> str:
+    return _DURATION_SUFFIX.sub("", label.strip()).strip().lower()
 
 
 def as_text(content: object) -> str:

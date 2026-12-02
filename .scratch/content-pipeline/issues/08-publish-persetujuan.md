@@ -4,13 +4,13 @@
 
 **Blocked by:** 07
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Approve mengeksekusi tool publish tepat sekali dan hasilnya tercatat di state
-- [ ] Edit menjalankan argumen hasil review, dan payload hasil edit tetap divalidasi di dalam tool
-- [ ] Reject tidak menulis apa pun dan Episode berakhir dengan status `publish_rejected`
-- [ ] Tool publish tidak menerima path dari model, hanya menulis di workspace Thread, dan tidak membuka jaringan
-- [ ] Memanggil publish kedua kali untuk Thread yang sama tidak menulis ulang
-- [ ] `resume` pada Thread berstatus terminal tidak memanggil graph dan keluar dengan kode 0
-- [ ] README menjelaskan instalasi, cara menjalankan, dan cara mengganti kredensial/model; contoh memakai topik netral dan berkas dummy
+- [x] Approve mengeksekusi tool publish tepat sekali dan hasilnya tercatat di state
+- [x] Edit menjalankan argumen hasil review, dan payload hasil edit tetap divalidasi di dalam tool
+- [x] Reject tidak menulis apa pun dan Episode berakhir dengan status `publish_rejected`
+- [x] Tool publish tidak menerima path dari model, hanya menulis di workspace Thread, dan tidak membuka jaringan
+- [x] Memanggil publish kedua kali untuk Thread yang sama tidak menulis ulang
+- [x] `resume` pada Thread berstatus terminal tidak memanggil graph dan keluar dengan kode 0
+- [x] README menjelaskan instalasi, cara menjalankan, dan cara mengganti kredensial/model; contoh memakai topik netral dan berkas dummy
 

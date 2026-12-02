@@ -9,6 +9,7 @@ DEFAULT_MODEL = "deepseek:deepseek-flash"
 DEFAULT_STRONG_MODEL = "deepseek:deepseek-v4-pro"
 DEFAULT_CHECKPOINT_PATH = Path(".data") / "checkpoints.sqlite"
 DEFAULT_BRAND_VOICE_PATH = Path("brand") / "voice.md"
+DEFAULT_WORKSPACE_ROOT = Path(".data") / "workspaces"
 
 PROVIDER_CREDENTIALS = {
     "deepseek": "DEEPSEEK_API_KEY",
@@ -36,6 +37,7 @@ class Settings:
     strong_model: str
     checkpoint_path: Path
     brand_voice_path: Path
+    workspace_root: Path
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> "Settings":
@@ -61,4 +63,5 @@ class Settings:
             strong_model=strong_model,
             checkpoint_path=root / DEFAULT_CHECKPOINT_PATH,
             brand_voice_path=root / DEFAULT_BRAND_VOICE_PATH,
+            workspace_root=root / DEFAULT_WORKSPACE_ROOT,
         )

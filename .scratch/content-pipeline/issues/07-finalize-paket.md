@@ -4,11 +4,11 @@
 
 **Blocked by:** 06
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Paket tertulis sebagai satu berkas markdown yang memuat script per Beat, varian hook, cover, dan caption beserta hashtag
-- [ ] Ekspor idempoten: menjalankan ulang tidak menghasilkan berkas ganda atau isi berbeda untuk state yang sama
-- [ ] Status menjadi menunggu publish pada jalur lulus, dan tetap diekspor pada jalur `needs_revision`
-- [ ] Ekspor dilakukan kode, bukan oleh model, dan tidak menerima path dari model
-- [ ] Test memeriksa isi berkas hasil ekspor, bukan sekadar keberadaannya
+- [x] Paket tertulis sebagai satu berkas markdown yang memuat script per Beat, varian hook, cover, dan caption beserta hashtag
+- [x] Ekspor idempoten: menjalankan ulang tidak menghasilkan berkas ganda atau isi berbeda untuk state yang sama
+- [x] Status menjadi menunggu publish pada jalur lulus, dan tetap diekspor pada jalur `needs_revision`
+- [x] Ekspor dilakukan kode, bukan oleh model, dan tidak menerima path dari model
+- [x] Test memeriksa isi berkas hasil ekspor, bukan sekadar keberadaannya
 

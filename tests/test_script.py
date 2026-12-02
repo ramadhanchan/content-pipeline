@@ -64,6 +64,22 @@ def test_script_unit_must_point_at_the_right_beat():
         )
 
 
+def test_script_tolerates_a_trailing_duration_on_the_label():
+    units = parse_script_output(
+        json.dumps(
+            {
+                "script": [
+                    {"beat": "Hook (3s)", "vo": "a", "on_screen": "b"},
+                    {"beat": "Isi (45s)", "vo": "c", "on_screen": "d"},
+                ]
+            }
+        ),
+        BEATS,
+    )
+
+    assert [unit["beat"] for unit in units] == ["hook", "isi"]
+
+
 def test_script_without_narration_is_rejected():
     with pytest.raises(ScriptOutputError):
         parse_script_output(

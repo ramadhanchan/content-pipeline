@@ -18,4 +18,5 @@ def settings(project_dir):
         strong_model="deepseek:deepseek-v4-pro",
         checkpoint_path=project_dir / ".data" / "checkpoints.sqlite",
         brand_voice_path=project_dir / "brand" / "voice.md",
+        workspace_root=project_dir / "workspaces",
     )

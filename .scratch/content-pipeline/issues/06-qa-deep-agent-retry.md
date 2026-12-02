@@ -4,12 +4,12 @@
 
 **Blocked by:** 05
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Laporan QA memisahkan masalah blocking dari saran dan memuat revisi gaya per Beat
-- [ ] `fact_checker` dan `style_editor` tersedia sebagai subagent di node ini dan benar-benar dipakai dalam test
-- [ ] Revisi gaya menggantikan Beat terkait tanpa memutar ulang penulisan script
-- [ ] Blocking memicu penulisan ulang script tepat satu kali; blocking setelah retry menghasilkan status `needs_revision`
-- [ ] Rute diputuskan kode; laporan model tidak bisa langsung menentukan status akhir
-- [ ] Test mencakup jalur lulus, jalur retry, dan jalur retry habis; publish tidak pernah terpanggil di jalur gagal
+- [x] Laporan QA memisahkan masalah blocking dari saran dan memuat revisi gaya per Beat
+- [x] `fact_checker` dan `style_editor` tersedia sebagai subagent di node ini dan benar-benar dipakai dalam test
+- [x] Revisi gaya menggantikan Beat terkait tanpa memutar ulang penulisan script
+- [x] Blocking memicu penulisan ulang script tepat satu kali; blocking setelah retry menghasilkan status `needs_revision`
+- [x] Rute diputuskan kode; laporan model tidak bisa langsung menentukan status akhir
+- [x] Test mencakup jalur lulus, jalur retry, dan jalur retry habis; publish tidak pernah terpanggil di jalur gagal
 

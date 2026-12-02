@@ -6,8 +6,8 @@ from ..brandvoice import with_brand_voice
 from ..errors import PipelineError
 from ..prompts import SCRIPT_SYSTEM
 from ..state import Beat, BeatScript, PipelineState
-from ..text import as_text, decode_object
-from .common import feedback_section
+from ..text import as_text, beat_key, decode_object
+from .common import feedback_section, qa_feedback_section
 
 
 class ScriptOutputError(PipelineError):
@@ -37,7 +37,7 @@ def parse_script_output(content: str, outline: list[Beat]) -> list[BeatScript]:
             raise ScriptOutputError("Butir script bukan objek.")
         expected = outline[index]["label"]
         label = _required_text(item.get("beat"), f"Beat {index + 1} tanpa label.")
-        if label.lower() != expected.strip().lower():
+        if beat_key(label) != beat_key(expected):
             raise ScriptOutputError(
                 f"Unit script {index + 1} menunjuk Beat {label!r}, seharusnya {expected!r}."
             )
@@ -60,7 +60,8 @@ def _task_text(state: PipelineState) -> str:
         f"Angle:\n{state.get('angle', '')}",
         "Beat:\n"
         + "\n".join(
-            f"- {beat['label']} ({beat['seconds']}s): {beat['purpose']}" for beat in beats
+            f"- Label: {beat['label']} | Durasi: {beat['seconds']}s | Tujuan: {beat['purpose']}"
+            for beat in beats
         ),
     ]
     if state.get("research_notes"):
@@ -68,6 +69,9 @@ def _task_text(state: PipelineState) -> str:
     feedback = feedback_section(state)
     if feedback:
         sections.append(feedback)
+    qa_feedback = qa_feedback_section(state)
+    if qa_feedback:
+        sections.append(qa_feedback)
     return "\n\n".join(sections)
 
 

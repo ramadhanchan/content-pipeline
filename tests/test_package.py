@@ -11,6 +11,7 @@ from tests.fakes import (
     cover_answer,
     hooks_answer,
     outline_answer,
+    qa_answer,
     research_answer,
     script_answer,
     seo_answer,
@@ -30,6 +31,18 @@ def approve(settings, *, outline=None, **overrides):
     return resume(settings, scripted, checkpointer, run.thread_id, "approve")
 
 
+def retry_package(**overrides):
+    scripts = {
+        "script": [script_answer(), script_answer()],
+        "hooks": [hooks_answer(), hooks_answer()],
+        "cover": [cover_answer(), cover_answer()],
+        "seo": [seo_answer(), seo_answer()],
+        "qa": [qa_answer(), qa_answer()],
+    }
+    scripts.update(overrides)
+    return scripts
+
+
 def blocking_stages(view) -> list[str]:
     return [issue["stage"] for issue in view.state["qa"]["blocking_issues"]]
 
@@ -41,39 +54,33 @@ def test_package_is_assembled_after_the_script(settings):
     assert view.state["cover"]["overlay_text"] == "Rapat tanpa catatan"
     assert view.state["seo"]["title"] == "Transkrip rapat otomatis"
     assert view.state["qa"]["blocking_issues"] == []
-    assert view.status == "running"
+    assert view.status == "awaiting_publish"
 
 
 def test_long_caption_becomes_a_blocking_issue(settings):
-    view = approve(
-        settings,
-        seo=[
-            seo_answer(
-                {
-                    "title": "Transkrip rapat",
-                    "caption": "x" * (MAX_CAPTION_CHARS + 1),
-                    "hashtags": ["#aitools"],
-                }
-            )
-        ],
+    long_caption = seo_answer(
+        {
+            "title": "Transkrip rapat",
+            "caption": "x" * (MAX_CAPTION_CHARS + 1),
+            "hashtags": ["#aitools"],
+        }
     )
+
+    view = approve(settings, **retry_package(seo=[long_caption, long_caption]))
 
     assert "seo" in blocking_stages(view)
 
 
 def test_too_many_hashtags_become_a_blocking_issue(settings):
-    view = approve(
-        settings,
-        seo=[
-            seo_answer(
-                {
-                    "title": "Transkrip rapat",
-                    "caption": "Caption pendek.",
-                    "hashtags": [f"#tag{index}" for index in range(MAX_HASHTAGS + 1)],
-                }
-            )
-        ],
+    too_many = seo_answer(
+        {
+            "title": "Transkrip rapat",
+            "caption": "Caption pendek.",
+            "hashtags": [f"#tag{index}" for index in range(MAX_HASHTAGS + 1)],
+        }
     )
+
+    view = approve(settings, **retry_package(seo=[too_many, too_many]))
 
     assert "seo" in blocking_stages(view)
 
@@ -86,7 +93,7 @@ def test_duration_outside_the_range_becomes_a_blocking_issue(settings):
         ]
     )
 
-    view = approve(settings, outline=[short_outline])
+    view = approve(settings, outline=[short_outline], **retry_package())
 
     assert "outline" in blocking_stages(view)
 
