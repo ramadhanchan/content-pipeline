@@ -1,10 +1,13 @@
 from typing import Callable
 
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 
+from ..errors import PipelineError
 from ..state import PipelineState
-from ..tools import PUBLISH_RESULT_PREFIX
+from ..tools import parse_publish_result
+
+REJECTION_MARKER = "User rejected the tool call"
 
 
 def _task_text(state: PipelineState) -> str:
@@ -17,28 +20,27 @@ def _task_text(state: PipelineState) -> str:
     )
 
 
-def _published_path(messages: list) -> str | None:
+def _publish_outcome(messages: list[BaseMessage]) -> tuple[str, str | None]:
     for message in reversed(messages):
-        if not isinstance(message, ToolMessage):
-            continue
-        if message.name != "publish_episode" or message.status != "success":
+        if not isinstance(message, ToolMessage) or message.name != "publish_episode":
             continue
         content = str(message.content)
-        index = content.rfind(PUBLISH_RESULT_PREFIX)
-        if index != -1:
-            return content[index + len(PUBLISH_RESULT_PREFIX) :].strip()
-    return None
+        if message.status == "success":
+            path = parse_publish_result(content)
+            if path is not None:
+                return "published", path
+        elif REJECTION_MARKER in content:
+            return "rejected", None
+    raise PipelineError("publish_episode tidak menghasilkan hasil yang dikenali")
 
 
-def make_publish_node(
-    agent,
-) -> Callable[[PipelineState, RunnableConfig], dict]:
+def make_publish_node(agent) -> Callable[[PipelineState, RunnableConfig], dict]:
     def publish(state: PipelineState, config: RunnableConfig) -> dict:
         result = agent.invoke(
             {"messages": [{"role": "user", "content": _task_text(state)}]}, config
         )
-        path = _published_path(result["messages"])
-        if path is not None:
+        outcome, path = _publish_outcome(result["messages"])
+        if outcome == "published" and path is not None:
             return {"publish": {"path": path}, "status": "published"}
         return {"status": "publish_rejected"}
 

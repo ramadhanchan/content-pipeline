@@ -1,14 +1,16 @@
 from pathlib import Path
 
 import pytest
+from langchain_core.messages import AIMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
+from content_pipeline.errors import PipelineError
 from content_pipeline.nodes.gate import GateDecisionError
 from content_pipeline.service import resume_episode, start_episode
 from content_pipeline.tools import (
     PUBLISH_FILENAME,
-    PUBLISH_RESULT_PREFIX,
     make_publish_episode_tool,
+    parse_publish_result,
     validate_publish_args,
 )
 from tests.fakes import outline_answer, research_answer, scripted_models
@@ -167,12 +169,17 @@ def test_publish_tool_is_idempotent(tmp_path):
     tool = make_publish_episode_tool(tmp_path)
 
     first = tool.invoke({"title": "Judul", "caption": "Caption"})
-    target = Path(first.removeprefix(PUBLISH_RESULT_PREFIX))
+    target = Path(parse_publish_result(first))
     target.write_text("sentinel", encoding="utf-8")
     second = tool.invoke({"title": "Judul lain", "caption": "Caption lain"})
 
     assert second == first
     assert target.read_text(encoding="utf-8") == "sentinel"
+
+
+def test_publish_without_a_tool_call_fails_the_run(settings):
+    with pytest.raises(PipelineError):
+        approved(settings, publish=[AIMessage(content="Selesai.")])
 
 
 def test_publish_tool_revalidates_its_arguments(tmp_path):

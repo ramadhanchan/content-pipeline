@@ -1,5 +1,6 @@
 import json
 from typing import Callable, cast
+from uuid import uuid4
 
 from ..errors import PipelineError
 from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
@@ -48,7 +49,8 @@ def parse_research_output(content: str) -> tuple[str, list[Claim]]:
 def make_research_node(agent) -> Callable[[PipelineState], dict]:
     def research(state: PipelineState) -> dict:
         result = agent.invoke(
-            {"messages": [{"role": "user", "content": state["brief"]}]}
+            {"messages": [{"role": "user", "content": state["brief"]}]},
+            {"configurable": {"thread_id": uuid4().hex}},
         )
         notes, claims = parse_research_output(as_text(result["messages"][-1].content))
         return {"research_notes": notes, "claims": claims, "status": "running"}

@@ -49,7 +49,7 @@ uv run --env-file .env python -m content_pipeline resume \
   --thread <thread-id> --decision edit --args-file examples/publish-args.json
 ```
 
-`reject` tidak menulis apa pun. `resume` pada Thread yang sudah selesai tidak memanggil graph dan keluar dengan kode 0.
+`reject` tidak menulis apa pun. `resume` pada Thread yang sudah selesai tidak memanggil graph dan keluar dengan kode 0. Jika proses gagal di tengah run, jalankan `resume` lagi untuk mengulang node yang gagal dari checkpoint terakhir.
 
 ## Berkas yang dihasilkan
 

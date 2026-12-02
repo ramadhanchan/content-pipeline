@@ -67,9 +67,7 @@ def build_qa_agent(
     )
 
 
-def build_publish_agent(
-    *, model: BaseChatModel, tool: BaseTool, checkpointer=None
-):
+def build_publish_agent(*, model: BaseChatModel, tool: BaseTool):
     return create_agent(
         model=model,
         tools=[tool],
@@ -84,5 +82,4 @@ def build_publish_agent(
                 }
             )
         ],
-        checkpointer=checkpointer,
     )

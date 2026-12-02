@@ -1,5 +1,5 @@
+from ..render import issue_lines
 from ..state import PipelineState
-from ..text import issue_lines
 
 
 def feedback_section(state: PipelineState) -> str:

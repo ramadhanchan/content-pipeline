@@ -5,8 +5,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from ..brandvoice import with_brand_voice
 from ..errors import PipelineError
 from ..prompts import SCRIPT_SYSTEM
+from ..render import beat_lines
 from ..state import Beat, BeatScript, PipelineState
-from ..text import as_text, beat_key, beat_lines, decode_object
+from ..text import as_text, beat_key, decode_object
 from .common import feedback_section, qa_feedback_section
 
 

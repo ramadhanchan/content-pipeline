@@ -126,8 +126,19 @@ def resume_episode(
     args: dict | None = None,
 ) -> ThreadView:
     view = read_thread(checkpointer=checkpointer, thread_id=thread_id)
-    if view.status in TERMINAL_STATUSES or view.gate is None:
+    if view.status in TERMINAL_STATUSES:
         return view
+
+    graph = _graph(
+        settings=settings,
+        models=models,
+        checkpointer=checkpointer,
+        brief=view.state["brief"],
+        thread_id=thread_id,
+    )
+    if view.gate is None:
+        graph.invoke(None, _config(thread_id))
+        return read_thread(checkpointer=checkpointer, thread_id=thread_id)
 
     if view.gate.get("kind") == "publish":
         payload = parse_publish_decision(decision, args, view.gate)
@@ -136,12 +147,5 @@ def resume_episode(
             {"decision": decision, "feedback": feedback},
             view.gate.get("allowed", []),
         )
-    graph = _graph(
-        settings=settings,
-        models=models,
-        checkpointer=checkpointer,
-        brief=view.state["brief"],
-        thread_id=thread_id,
-    )
     graph.invoke(Command(resume=payload), _config(thread_id))
     return read_thread(checkpointer=checkpointer, thread_id=thread_id)

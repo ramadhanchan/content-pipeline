@@ -4,29 +4,33 @@ from langchain_core.tools import BaseTool, tool
 
 from .checks import MAX_CAPTION_CHARS
 
-MAX_TITLE_CHARS = 120
+PUBLISH_DIRNAME = "publish"
 PUBLISH_FILENAME = "episode.md"
 PUBLISH_RESULT_PREFIX = "published:"
 
 
-def _validated_text(value: object, label: str, max_chars: int) -> str:
+def _required_text(value: object, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} tidak boleh kosong.")
-    text = value.strip()
-    if len(text) > max_chars:
-        raise ValueError(f"{label} melebihi {max_chars} karakter.")
-    return text
+    return value.strip()
 
 
 def validate_publish_args(args: dict) -> dict:
-    return {
-        "title": _validated_text(args.get("title"), "Judul", MAX_TITLE_CHARS),
-        "caption": _validated_text(args.get("caption"), "Caption", MAX_CAPTION_CHARS),
-    }
+    caption = _required_text(args.get("caption"), "Caption")
+    if len(caption) > MAX_CAPTION_CHARS:
+        raise ValueError(f"Caption melebihi {MAX_CAPTION_CHARS} karakter.")
+    return {"title": _required_text(args.get("title"), "Judul"), "caption": caption}
+
+
+def parse_publish_result(content: str) -> str | None:
+    index = content.rfind(PUBLISH_RESULT_PREFIX)
+    if index == -1:
+        return None
+    return content[index + len(PUBLISH_RESULT_PREFIX) :].strip()
 
 
 def make_publish_episode_tool(thread_dir: Path) -> BaseTool:
-    publish_dir = Path(thread_dir) / "publish"
+    publish_dir = Path(thread_dir) / PUBLISH_DIRNAME
     target = publish_dir / PUBLISH_FILENAME
 
     @tool(

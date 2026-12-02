@@ -11,6 +11,7 @@ from content_pipeline.nodes.qa import (
 )
 from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
 from content_pipeline.service import read_thread
+from content_pipeline.tools import PUBLISH_DIRNAME
 from tests.fakes import (
     BEATS,
     cover_answer,
@@ -150,8 +151,12 @@ def test_publish_is_never_reached_on_the_failure_paths(settings):
 
     assert "publish" not in failed.state
     assert len(failed_models.seen("publish")) == 0
-    assert not (settings.workspace_root / failed.thread_id / "publish").exists()
-    assert not (settings.workspace_root / passed.thread_id / "publish").exists()
+    assert not (
+        settings.workspace_root / failed.thread_id / PUBLISH_DIRNAME
+    ).exists()
+    assert not (
+        settings.workspace_root / passed.thread_id / PUBLISH_DIRNAME
+    ).exists()
 
 
 def test_model_cannot_set_the_final_status(settings):
@@ -225,6 +230,23 @@ def test_unparseable_qa_report_fails_the_run(settings):
 
     view = read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
     assert view.status == "running"
+
+
+def test_resume_after_a_qa_failure_retries_the_node(settings):
+    run, scripted, checkpointer = start(
+        settings,
+        research=RESEARCH,
+        outline=[outline_answer()],
+        **package(qa=[AIMessage("bukan json"), qa_answer()]),
+    )
+
+    with pytest.raises(QaOutputError):
+        resume(settings, scripted, checkpointer, run.thread_id, "approve")
+
+    view = resume(settings, scripted, checkpointer, run.thread_id, "approve")
+
+    assert len(scripted.seen("qa")) == 2
+    assert view.status == "awaiting_publish"
 
 
 def test_revised_beat_must_exist_in_the_outline():

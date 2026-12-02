@@ -1,7 +1,7 @@
 from pathlib import Path
 
+from .render import issue_lines
 from .state import PipelineState
-from .text import issue_lines
 
 PACKAGE_FILENAME = "package.md"
 

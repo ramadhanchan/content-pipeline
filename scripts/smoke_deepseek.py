@@ -15,11 +15,13 @@ import tempfile
 import time
 import traceback
 from pathlib import Path
+from typing import TypedDict
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from langchain.chat_models import init_chat_model
 from langgraph.checkpoint.memory import InMemorySaver
+from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command
 
 from content_pipeline.agents import (
@@ -35,11 +37,12 @@ from content_pipeline.nodes.checks import checks_node
 from content_pipeline.nodes.cover import make_cover_node
 from content_pipeline.nodes.hooks import make_hooks_node
 from content_pipeline.nodes.outline import make_outline_node
+from content_pipeline.nodes.publish import make_publish_node
 from content_pipeline.nodes.qa import make_qa_node
 from content_pipeline.nodes.research import make_research_node
 from content_pipeline.nodes.script import make_script_node
 from content_pipeline.nodes.seo import make_seo_node
-from content_pipeline.tools import PUBLISH_FILENAME, make_publish_episode_tool
+from content_pipeline.tools import make_publish_episode_tool
 
 
 class Recorder:
@@ -102,47 +105,58 @@ def _run(name, label, fn, state, results):
     return ok
 
 
+class PublishSmokeState(TypedDict, total=False):
+    seo: dict
+    publish: dict
+    status: str
+
+
 def _smoke_publish(settings: Settings, models: Models) -> int:
     with tempfile.TemporaryDirectory(prefix="smoke-publish-") as directory:
         thread_dir = Path(directory) / "thread"
         agent = build_publish_agent(
             model=models.publish,
             tool=make_publish_episode_tool(thread_dir),
-            checkpointer=InMemorySaver(),
         )
+        graph = StateGraph(PublishSmokeState)
+        graph.add_node("publish", make_publish_node(agent))
+        graph.add_edge(START, "publish")
+        graph.add_edge("publish", END)
+        compiled = graph.compile(checkpointer=InMemorySaver())
         config = {"configurable": {"thread_id": "smoke-publish"}}
         started = time.perf_counter()
-        first = agent.invoke(
-            {
-                "messages": [
-                    {
-                        "role": "user",
-                        "content": (
-                            "Episode siap dipublikasikan.\n\n"
-                            "Judul: Smoke test publish\n"
-                            "Caption: Contoh caption dummy untuk smoke test.\n\n"
-                            "Panggil publish_episode dengan judul dan caption di atas."
-                        ),
+
+        try:
+            interrupted = compiled.invoke(
+                {
+                    "seo": {
+                        "title": "Smoke test publish",
+                        "caption": "Contoh caption dummy untuk smoke test.",
+                        "hashtags": [],
                     }
-                ]
-            },
-            config,
-        )
-        if not first.get("__interrupt__"):
+                },
+                config,
+            )
+        except PipelineError as exc:
+            print(f"publish      GAGAL: {exc}")
+            return 1
+        if not interrupted.get("__interrupt__"):
             print("publish      GAGAL: model tidak meminta persetujuan")
             return 1
 
-        agent.invoke(
+        result = compiled.invoke(
             Command(resume={"decisions": [{"type": "approve"}]}), config
         )
         elapsed = time.perf_counter() - started
-        target = thread_dir / "publish" / PUBLISH_FILENAME
-        ok = target.is_file() and "Smoke test publish" in target.read_text(
-            encoding="utf-8"
+        path = (result.get("publish") or {}).get("path")
+        ok = (
+            path is not None
+            and Path(path).is_file()
+            and "Smoke test publish" in Path(path).read_text(encoding="utf-8")
         )
         print(
             f"publish      {settings.model:<28} {'ok' if ok else 'GAGAL':<6} "
-            f"{elapsed:6.1f}s  {target if ok else 'file tidak tertulis'}"
+            f"{elapsed:6.1f}s  {path if ok else 'file tidak tertulis'}"
         )
         return 0 if ok else 1
 

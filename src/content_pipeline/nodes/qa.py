@@ -1,9 +1,11 @@
 from typing import Callable
+from uuid import uuid4
 
 from ..checks import CHECK_CODES
 from ..errors import PipelineError
+from ..render import beat_lines, issue_lines
 from ..state import Beat, BeatScript, Issue, PipelineState, QaReport
-from ..text import as_text, beat_key, beat_lines, decode_object, issue_lines
+from ..text import as_text, beat_key, decode_object
 
 MAX_QA_RETRIES = 1
 
@@ -145,7 +147,8 @@ def _task_text(state: PipelineState) -> str:
 def make_qa_node(agent) -> Callable[[PipelineState], dict]:
     def qa(state: PipelineState) -> dict:
         result = agent.invoke(
-            {"messages": [{"role": "user", "content": _task_text(state)}]}
+            {"messages": [{"role": "user", "content": _task_text(state)}]},
+            {"configurable": {"thread_id": uuid4().hex}},
         )
 
         previous = (state.get("qa") or {}).get("blocking_issues") or []
