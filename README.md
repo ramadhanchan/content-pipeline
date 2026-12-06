@@ -22,6 +22,63 @@ Pipeline ini membuat langkah-langkah itu eksplisit dan tersimpan per **Thread**,
 - **Gate publish** — manusia menyetujui, mengedit argumen, atau menolak satu tool publish yang berdampak.
 - **publish** — menulis berkas publish dummy di dalam workspace; tidak menyentuh platform sungguhan.
 
+## Arsitektur
+
+Tiga lapis, dengan batas tegas antara keputusan kode dan penalaran model:
+
+- **Runtime** — `graph.py` + `StateGraph`: urutan, percabangan, retry, dan Gate. Model tidak pernah memilih rute.
+- **Harness per node** — Deep Agent, `create_agent`, panggilan model terstruktur (`Stage`), atau kode murni, dipilih seperlunya.
+- **Modul domain** — `gates.py`, `qa.py`, `context.py`, `publish.py`, `stages.py`, `threads.py`, dan `workspace.py`; `nodes/` hanya wiring.
+
+```mermaid
+flowchart TD
+  CLI["CLI<br/>run · show · resume"] --> APP["service.py<br/>start_episode / resume_episode"]
+  APP --> G["graph.py<br/>StateGraph"]
+  G --> R["research<br/>Deep Agent"]
+  R --> O["outline<br/>Stage"]
+  O --> G1{"Gate outline"}
+  G1 -->|approve| S["script<br/>Stage"]
+  G1 -->|edit| O
+  G1 -->|reject| REJ["rejected"]
+  S --> H["hooks<br/>Stage"]
+  H --> C["cover<br/>Stage"]
+  C --> SEO["seo<br/>Stage"]
+  SEO --> CH["checks<br/>kode murni"]
+  CH --> QA["qa<br/>Deep Agent"]
+  QA -->|blocking + retry| S
+  QA -->|lolos / retry habis| F["finalize<br/>kode murni"]
+  F --> G2{"Gate publish"}
+  G2 -->|approve / edit| P["publish<br/>create_agent + HITL"]
+  G2 -->|reject| PREJ["publish_rejected"]
+  P --> DONE["published"]
+  classDef gate fill:#fef3c7,stroke:#d97706,color:#92400e;
+  classDef deep fill:#0f172a,color:#ffffff,stroke:#0f172a;
+  class G1,G2 gate;
+  class R,QA,P deep;
+```
+
+| Node | Harness | Tanggung jawab |
+|---|---|---|
+| `research` | Deep Agent | baca Brief, catat Claim, delegasi `fact_checker` |
+| `outline` | Stage | pilih angle dan Beat |
+| `gate_outline` | kode + `interrupt()` | meminta keputusan manusia |
+| `script` | Stage | narasi dan teks layar per Beat |
+| `hooks` | Stage | tiga varian hook |
+| `cover` | Stage | prompt visual dan teks overlay |
+| `seo` | Stage | judul, caption, hashtag |
+| `checks` | kode murni | durasi, panjang caption, jumlah hashtag |
+| `qa` | Deep Agent | laporan blocking/advisory dan revisi gaya |
+| `finalize` | kode murni | ekspor Paket markdown |
+| `publish` | `create_agent` + HITL | menulis berkas publish dummy |
+
+**Batas dan invariant**
+
+- Otorisasi Gate ditegakkan di kode: keputusan datang dari payload resume CLI, bukan dari argumen yang dikarang model.
+- `PipelineState` adalah sumber kebenaran; disk hanya ekspor. Brand voice adalah berkas read-only.
+- Seam test: satu seam aplikasi (`service.start_episode` / `resume_episode`) plus pure seam (`checks.check_episode`, `context.render_context`, `publish.read_publish_outcome`).
+- Invariant pemanggilan agent: `agents.ask_agent` memberi Thread id baru agar resume tidak memutar ulang checkpoint agent.
+- Modul dalam: `context.render_context`, `publish.read_publish_outcome`, `agents.ask_agent`, `Stage`/`make_stage_node`, serta accessor `gates.gate_state` dan `qa.blocking_issues`.
+
 ## Pembagian peran
 
 `StateGraph` memegang urutan, percabangan, retry, dan Gate. Model tidak pernah memutuskan rute. Harness dipilih seperlunya:
