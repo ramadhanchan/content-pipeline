@@ -61,18 +61,25 @@ uv run --env-file .env python -m content_pipeline resume \
 
 ```bash
 uv run pytest
+scripts/check.sh
 ```
 
-Test memakai model palsu, sehingga tidak ada panggilan API berbayar.
+`scripts/check.sh` menjalankan ruff, mypy, dan pytest sekaligus; pre-commit hook memanggil script yang sama. Test memakai model palsu, sehingga tidak ada panggilan API berbayar.
 
 ## Smoke test API asli
 
-Memakai kredit API. Jalankan setelah `.env` berisi kredensial:
+Memakai kredit API. Jalankan setelah `.env` berisi kredensial. Cetak rencana dulu tanpa memanggil API:
 
 ```bash
-uv run --env-file .env python scripts/smoke_deepseek.py
-uv run --env-file .env python scripts/smoke_deepseek.py --deep --probe-thinking
-uv run --env-file .env python scripts/smoke_deepseek.py --publish
+uv run --env-file .env python scripts/smoke_deepseek.py --dry-run
 ```
 
-`--deep` menambah Deep Agent `research` dan `qa`; `--probe-thinking` membandingkan `seo` dengan thinking dimatikan; `--publish` hanya menguji node publish lewat persetujuan otomatis.
+Script tidak memanggil API tanpa `--yes`:
+
+```bash
+uv run --env-file .env python scripts/smoke_deepseek.py --yes
+uv run --env-file .env python scripts/smoke_deepseek.py --deep --probe-thinking --yes
+uv run --env-file .env python scripts/smoke_deepseek.py --publish --yes
+```
+
+`--deep` menambah Deep Agent `research` dan `qa`; `--probe-thinking` membandingkan `seo` dengan thinking dimatikan; `--publish` hanya menguji node publish lewat persetujuan otomatis. Tanpa `--yes`, script keluar dengan kode 2 sebelum panggilan pertama.

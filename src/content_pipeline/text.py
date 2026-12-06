@@ -18,7 +18,7 @@ def as_text(content: object) -> str:
 
 def decode_object(
     content: str, *, error: type[PipelineError], label: str
-) -> dict:
+) -> dict[str, object]:
     try:
         data = json.loads(content)
     except json.JSONDecodeError as exc:

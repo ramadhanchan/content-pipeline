@@ -3,10 +3,14 @@
 Bukan test otomatis: setiap node terstruktur dipanggil sekali dengan model asli,
 lalu hasilnya divalidasi oleh parser node itu sendiri.
 
-Jalankan setelah kredensial diisi:
+Panggilan API berbayar. Cetak rencana dulu tanpa memanggil API:
 
-    uv run --env-file .env python scripts/smoke_deepseek.py
-    uv run --env-file .env python scripts/smoke_deepseek.py --deep
+    uv run --env-file .env python scripts/smoke_deepseek.py --dry-run
+
+Lanjutkan dengan kredit API setelah rencana sesuai:
+
+    uv run --env-file .env python scripts/smoke_deepseek.py --yes
+    uv run --env-file .env python scripts/smoke_deepseek.py --deep --yes
 """
 
 import argparse
@@ -34,15 +38,16 @@ from content_pipeline.config import Settings
 from content_pipeline.errors import PipelineError
 from content_pipeline.models import Models, build_models
 from content_pipeline.nodes.checks import checks_node
-from content_pipeline.nodes.cover import make_cover_node
-from content_pipeline.nodes.hooks import make_hooks_node
-from content_pipeline.nodes.outline import make_outline_node
+from content_pipeline.nodes.cover import COVER_STAGE
+from content_pipeline.nodes.hooks import HOOKS_STAGE
+from content_pipeline.nodes.outline import OUTLINE_STAGE
 from content_pipeline.nodes.publish import make_publish_node
 from content_pipeline.nodes.qa import make_qa_node
 from content_pipeline.nodes.research import make_research_node
-from content_pipeline.nodes.script import make_script_node
-from content_pipeline.nodes.seo import make_seo_node
-from content_pipeline.tools import make_publish_episode_tool
+from content_pipeline.nodes.script import SCRIPT_STAGE
+from content_pipeline.nodes.seo import SEO_STAGE
+from content_pipeline.publish import make_publish_episode_tool
+from content_pipeline.stages import make_stage_node
 
 
 class Recorder:
@@ -175,6 +180,27 @@ def _thinking_note(recorder: Recorder | None) -> str:
     )
 
 
+def _plan(args: argparse.Namespace, settings: Settings) -> str:
+    if args.publish:
+        nodes = ["publish"]
+    else:
+        nodes = ["outline", "script", "hooks", "cover", "seo", "checks"]
+        if args.deep:
+            nodes = ["research", *nodes, "qa"]
+        if args.probe_thinking:
+            nodes.append("seo (thinking off)")
+    lines = [
+        "Rencana smoke test API asli:",
+        f"  model default : {settings.model}",
+        f"  model strong  : {settings.strong_model}",
+        f"  node          : {', '.join(nodes)}",
+        f"  brief         : {args.brief}",
+        "Setiap node memanggil API; Deep Agent research/qa dapat memanggil lebih dari sekali.",
+        "Biaya dibebankan ke kredensial di .env.",
+    ]
+    return "\n".join(lines)
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -197,6 +223,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Hanya jalankan smoke test node publish dengan persetujuan otomatis",
     )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Cetak rencana panggilan lalu keluar tanpa memanggil API",
+    )
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Konfirmasi bahwa smoke test akan memakai kredit API",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -205,6 +241,17 @@ def main(argv: list[str] | None = None) -> int:
     except PipelineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
+
+    print(_plan(args, settings))
+    if args.dry_run:
+        return 0
+    if not args.yes:
+        print(
+            "Dibatalkan: smoke test memakai kredit API. Jalankan ulang dengan --yes.",
+            file=sys.stderr,
+        )
+        return 2
+
     models: Models = build_models(settings)
     if args.publish:
         return _smoke_publish(settings, models)
@@ -221,11 +268,6 @@ def main(argv: list[str] | None = None) -> int:
 
     state: dict = {"brief": brief}
     results: list[tuple] = []
-
-    print(f"model default: {settings.model}")
-    print(f"model strong : {settings.strong_model}")
-    print(f"brief        : {args.brief}")
-    print()
 
     if args.deep:
         research_agent = build_research_agent(
@@ -244,11 +286,11 @@ def main(argv: list[str] | None = None) -> int:
             return 1
 
     chain = [
-        ("outline", settings.strong_model, make_outline_node(recorders["outline"], brand_voice)),
-        ("script", settings.strong_model, make_script_node(recorders["script"], brand_voice)),
-        ("hooks", settings.model, make_hooks_node(recorders["hooks"], brand_voice)),
-        ("cover", settings.model, make_cover_node(recorders["cover"], brand_voice)),
-        ("seo", settings.model, make_seo_node(recorders["seo"], brand_voice)),
+        ("outline", settings.strong_model, make_stage_node(OUTLINE_STAGE, recorders["outline"], brand_voice)),
+        ("script", settings.strong_model, make_stage_node(SCRIPT_STAGE, recorders["script"], brand_voice)),
+        ("hooks", settings.model, make_stage_node(HOOKS_STAGE, recorders["hooks"], brand_voice)),
+        ("cover", settings.model, make_stage_node(COVER_STAGE, recorders["cover"], brand_voice)),
+        ("seo", settings.model, make_stage_node(SEO_STAGE, recorders["seo"], brand_voice)),
         ("checks", "kode murni", checks_node),
     ]
 
@@ -277,7 +319,7 @@ def main(argv: list[str] | None = None) -> int:
         _run(
             "seo",
             f"{settings.model} (thinking off)",
-            make_seo_node(no_thinking, brand_voice),
+            make_stage_node(SEO_STAGE, no_thinking, brand_voice),
             state,
             results,
         )

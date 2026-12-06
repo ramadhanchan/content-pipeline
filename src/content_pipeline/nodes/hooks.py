@@ -1,12 +1,9 @@
-from typing import Callable
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from ..brandvoice import with_brand_voice
+from ..context import Section
 from ..errors import PipelineError
 from ..prompts import HOOKS_SYSTEM
+from ..stages import Stage
 from ..state import PipelineState
-from ..text import as_text, decode_object
+from ..text import decode_object
 
 HOOK_VARIANTS = 3
 
@@ -30,26 +27,13 @@ def parse_hooks_output(content: str) -> list[str]:
     return hooks
 
 
-def _task_text(state: PipelineState) -> str:
-    script = state.get("script") or []
-    sections = [
-        f"Angle:\n{state.get('angle', '')}",
-        "Script:\n"
-        + "\n".join(
-            f"- {unit['beat']}: {unit['vo']} (teks layar: {unit['on_screen']})"
-            for unit in script
-        ),
-    ]
-    return "\n\n".join(sections)
+def _update(content: str, _state: PipelineState) -> dict[str, object]:
+    return {"hooks": parse_hooks_output(content)}
 
 
-def make_hooks_node(model, brand_voice: str) -> Callable[[PipelineState], dict]:
-    system_prompt = with_brand_voice(HOOKS_SYSTEM, brand_voice)
-
-    def hooks(state: PipelineState) -> dict:
-        response = model.invoke(
-            [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
-        )
-        return {"hooks": parse_hooks_output(as_text(response.content))}
-
-    return hooks
+HOOKS_STAGE = Stage(
+    name="hooks",
+    system_prompt=HOOKS_SYSTEM,
+    sections=(Section.ANGLE, Section.SCRIPT),
+    update=_update,
+)

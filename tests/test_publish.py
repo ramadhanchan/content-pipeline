@@ -5,14 +5,14 @@ from langchain_core.messages import AIMessage
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from content_pipeline.errors import PipelineError
-from content_pipeline.nodes.gate import GateDecisionError
-from content_pipeline.service import resume_episode, start_episode
-from content_pipeline.tools import (
+from content_pipeline.gates import GateDecisionError, PublishGate
+from content_pipeline.publish import (
     PUBLISH_FILENAME,
     make_publish_episode_tool,
     parse_publish_result,
     validate_publish_args,
 )
+from content_pipeline.service import resume_episode, start_episode
 from tests.fakes import outline_answer, research_answer, scripted_models
 from tests.helpers import package, resume, start
 
@@ -41,11 +41,11 @@ def test_publish_gate_shows_the_package_and_tool(settings):
     run, _, _, view = approved(settings)
 
     assert view.status == "awaiting_publish"
-    assert view.gate["kind"] == "publish"
-    assert view.gate["tool"] == "publish_episode"
-    assert view.gate["allowed"] == ["approve", "edit", "reject"]
-    assert view.gate["args"] == {"title": TITLE, "caption": CAPTION}
-    assert view.gate["package_path"] == str(
+    assert isinstance(view.gate, PublishGate)
+    assert view.gate.tool == "publish_episode"
+    assert view.gate.allowed == ("approve", "edit", "reject")
+    assert view.gate.args == {"title": TITLE, "caption": CAPTION}
+    assert view.gate.package_path == str(
         settings.workspace_root / run.thread_id / "package.md"
     )
     assert not publish_path(settings, run.thread_id).exists()

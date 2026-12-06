@@ -4,14 +4,15 @@ import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 
 from content_pipeline.checks import MAX_CAPTION_CHARS
-from content_pipeline.nodes.qa import (
+from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
+from content_pipeline.publish import PUBLISH_DIRNAME
+from content_pipeline.qa import (
     QaOutputError,
     apply_style_revisions,
+    blocking_issues,
     parse_qa_output,
 )
-from content_pipeline.prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
-from content_pipeline.service import read_thread
-from content_pipeline.tools import PUBLISH_DIRNAME
+from content_pipeline.threads import read_thread
 from tests.fakes import (
     BEATS,
     cover_answer,
@@ -312,3 +313,10 @@ def test_style_revisions_leave_other_beats_untouched():
 
     assert result[0] == script[0]
     assert result[1]["vo"] == "baru"
+
+
+def test_blocking_issues_defaults_to_an_empty_list():
+    assert blocking_issues({}) == []
+
+    issues = [{"stage": "script", "message": "Klaim tidak didukung."}]
+    assert blocking_issues({"qa": {"blocking_issues": issues}}) == issues

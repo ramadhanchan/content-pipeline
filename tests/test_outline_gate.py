@@ -1,9 +1,10 @@
 import pytest
 from langgraph.checkpoint.sqlite import SqliteSaver
 
-from content_pipeline.nodes.gate import GateDecisionError
+from content_pipeline.gates import GateDecisionError, OutlineGate, PublishGate
 from content_pipeline.nodes.outline import OutlineOutputError, parse_outline_output
-from content_pipeline.service import read_thread, resume_episode, start_episode
+from content_pipeline.service import resume_episode, start_episode
+from content_pipeline.threads import read_thread
 from tests.fakes import outline_answer, research_answer, scripted_models
 from tests.helpers import package, resume, start
 
@@ -18,11 +19,10 @@ def test_run_stops_at_the_outline_gate(settings):
     view = read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
 
     assert run.status == "awaiting_outline"
-    assert view.gate is not None
-    assert view.gate["kind"] == "outline"
-    assert view.gate["angle"] == "Angle A"
-    assert view.gate["allowed"] == ["approve", "edit", "reject"]
-    assert len(view.gate["outline"]) == 2
+    assert isinstance(view.gate, OutlineGate)
+    assert view.gate.angle == "Angle A"
+    assert view.gate.allowed == ("approve", "edit", "reject")
+    assert len(view.gate.outline) == 2
     assert view.state["outline"][0]["label"] == "hook"
 
 
@@ -37,8 +37,7 @@ def test_approve_moves_on_to_the_script(settings):
     assert view.state["gate1"]["decision"] == "approve"
     assert len(scripted.seen("research")) == 1
     assert len(view.state["script"]) == 2
-    assert view.gate is not None
-    assert view.gate["kind"] == "publish"
+    assert isinstance(view.gate, PublishGate)
 
 
 def test_reject_ends_the_episode(settings):
@@ -107,8 +106,8 @@ def test_edit_is_bounded_to_two_rounds(settings):
     resume(settings, scripted, checkpointer, run.thread_id, "edit", feedback="kedua")
     view = read_thread(checkpointer=checkpointer, thread_id=run.thread_id)
 
-    assert view.gate is not None
-    assert view.gate["allowed"] == ["approve", "reject"]
+    assert isinstance(view.gate, OutlineGate)
+    assert view.gate.allowed == ("approve", "reject")
 
     with pytest.raises(GateDecisionError):
         resume(

@@ -1,12 +1,9 @@
-from typing import Callable
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from ..brandvoice import with_brand_voice
+from ..context import Section
 from ..errors import PipelineError
 from ..prompts import COVER_SYSTEM
+from ..stages import Stage
 from ..state import PipelineState
-from ..text import as_text, decode_object
+from ..text import decode_object
 
 MAX_OVERLAY_WORDS = 5
 
@@ -15,7 +12,7 @@ class CoverOutputError(PipelineError):
     pass
 
 
-def parse_cover_output(content: str) -> dict:
+def parse_cover_output(content: str) -> dict[str, str]:
     data = decode_object(content, error=CoverOutputError, label="cover")
 
     prompt = data.get("prompt")
@@ -33,17 +30,13 @@ def parse_cover_output(content: str) -> dict:
     return {"prompt": prompt.strip(), "overlay_text": overlay.strip()}
 
 
-def _task_text(state: PipelineState) -> str:
-    return f"Angle:\n{state.get('angle', '')}\n\nHook terpilih:\n{(state.get('hooks') or [''])[0]}"
+def _update(content: str, _state: PipelineState) -> dict[str, object]:
+    return {"cover": parse_cover_output(content)}
 
 
-def make_cover_node(model, brand_voice: str) -> Callable[[PipelineState], dict]:
-    system_prompt = with_brand_voice(COVER_SYSTEM, brand_voice)
-
-    def cover(state: PipelineState) -> dict:
-        response = model.invoke(
-            [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
-        )
-        return {"cover": parse_cover_output(as_text(response.content))}
-
-    return cover
+COVER_STAGE = Stage(
+    name="cover",
+    system_prompt=COVER_SYSTEM,
+    sections=(Section.ANGLE, Section.SELECTED_HOOK),
+    update=_update,
+)

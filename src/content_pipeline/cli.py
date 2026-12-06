@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -9,13 +10,10 @@ from langgraph.checkpoint.sqlite import SqliteSaver
 from .brandvoice import BrandVoiceMissing
 from .config import ConfigError, Settings
 from .errors import PipelineError
+from .gates import gate_to_dict
 from .models import build_models
-from .service import (
-    ThreadNotFound,
-    read_thread,
-    resume_episode,
-    start_episode,
-)
+from .service import resume_episode, start_episode
+from .threads import ThreadNotFound, read_thread
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -42,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _read_args_file(path: str) -> dict:
+def _read_args_file(path: str) -> dict[str, object]:
     try:
         data = json.loads(Path(path).read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -63,7 +61,7 @@ def _compose_brief(args: argparse.Namespace) -> str:
 
 
 @contextmanager
-def _checkpointer(settings: Settings):
+def _checkpointer(settings: Settings) -> Iterator[SqliteSaver]:
     settings.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     with SqliteSaver.from_conn_string(str(settings.checkpoint_path)) as saver:
         yield saver
@@ -108,7 +106,9 @@ def main(argv: list[str] | None = None) -> int:
 
         print(json.dumps(view.state, ensure_ascii=False, indent=2))
         if view.gate is not None:
-            print("gate: " + json.dumps(view.gate, ensure_ascii=False))
+            print(
+                "gate: " + json.dumps(gate_to_dict(view.gate), ensure_ascii=False)
+            )
         return 0
     except (ConfigError, PipelineError, BrandVoiceMissing, ThreadNotFound, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)

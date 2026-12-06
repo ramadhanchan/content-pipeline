@@ -117,7 +117,7 @@ Kontrak `fact_checker` dipatok: dipanggil supervisor dengan daftar klaim sebagai
 
 `resume` menolak Thread yang statusnya sudah terminal (`published`, `publish_rejected`, `rejected`, `needs_revision`) dan keluar dengan kode 0 tanpa memanggil graph — ini yang membuat "melanjutkan Thread selesai tidak menulis ulang apa pun" menjadi perilaku aplikasi, bukan harapan terhadap semantik resume LangGraph. Exit code 0 untuk semua penyelesaian yang tercatat, 1 untuk kegagalan validasi/API.
 
-**Modul.** Config/env, model registry per node, state dan status, graph dan routing, node-node, agent builder (Deep Agent riset, Deep Agent QA, agent kecil publish), prompt per node sebagai teks, cek deterministik, workspace/ekspor, tool, subgraph fact checker, serta CLI. Prompt disimpan sebagai teks, bukan string tersebar di kode.
+**Modul.** Config/env, model registry per node, state dan status, graph dan routing, node-node, agent builder (Deep Agent riset, Deep Agent QA, agent kecil publish), prompt per node sebagai teks, cek deterministik, workspace/ekspor, tool, subgraph fact checker, serta CLI. Stage terstruktur (outline, script, hooks, cover, seo) berbagi satu `Stage` spec berisi prompt teks, section Episode context, dan fungsi update; `graph.py` memasangkan tiap stage dengan modelnya. Prompt disimpan sebagai teks, bukan string tersebar di kode.
 
 ## Testing Decisions
 
@@ -126,7 +126,7 @@ Kontrak `fact_checker` dipatok: dipanggil supervisor dengan daftar klaim sebagai
 **Seam.** Dua, dan sengaja hanya dua.
 
 1. **Seam aplikasi (utama).** Satu fungsi tingkat atas yang dipakai CLI untuk memulai dan melanjutkan Thread, dengan tiga dependensi yang disuntikkan: kumpulan model (default dari env, di test berisi model palsu), checkpointer (di test `InMemorySaver`), dan root workspace (di test direktori sementara). Semua test graph berjalan lewat seam ini, sehingga gate, routing, retry, ekspor, dan otorisasi tool teruji tanpa jaringan dan tanpa menyentuh repo.
-2. **Seam unit murni.** Fungsi cek deterministik diuji langsung sebagai fungsi nilai-masuk/nilai-keluar.
+2. **Seam unit murni.** Fungsi nilai-masuk/nilai-keluar diuji langsung: cek deterministik, context renderer (`context.render_context`), dan pembacaan hasil publish (`publish.read_publish_outcome`). Context renderer merakit masukan model dari section bernama; reader publish memetakan trace agent ke outcome. Mengujinya langsung tidak menambah seam graph.
 
 Tidak ada seam ketiga. Node individual tidak dites terpisah karena perilakunya hanya bermakna di dalam graph.
 

@@ -1,10 +1,12 @@
-import json
-from typing import Callable, cast
-from uuid import uuid4
+from collections.abc import Callable
+from typing import Any, cast
 
+from langgraph.graph.state import CompiledStateGraph
+
+from ..agents import ask_agent
 from ..errors import PipelineError
 from ..state import CLAIM_STATUSES, Claim, ClaimStatus, PipelineState
-from ..text import as_text, decode_object
+from ..text import decode_object
 
 
 class ResearchOutputError(PipelineError):
@@ -46,13 +48,11 @@ def parse_research_output(content: str) -> tuple[str, list[Claim]]:
     return str(data["research_notes"]), claims
 
 
-def make_research_node(agent) -> Callable[[PipelineState], dict]:
-    def research(state: PipelineState) -> dict:
-        result = agent.invoke(
-            {"messages": [{"role": "user", "content": state["brief"]}]},
-            {"configurable": {"thread_id": uuid4().hex}},
-        )
-        notes, claims = parse_research_output(as_text(result["messages"][-1].content))
+def make_research_node(
+    agent: CompiledStateGraph[Any, Any, Any, Any],
+) -> Callable[[PipelineState], dict[str, object]]:
+    def research(state: PipelineState) -> dict[str, object]:
+        notes, claims = parse_research_output(ask_agent(agent, state["brief"]))
         return {"research_notes": notes, "claims": claims, "status": "running"}
 
     return research

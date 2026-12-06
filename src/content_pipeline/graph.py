@@ -1,34 +1,38 @@
 from pathlib import Path
+from typing import Any
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
 
 from .agents import build_publish_agent, build_qa_agent, build_research_agent
 from .models import Models
 from .nodes.checks import checks_node
-from .nodes.cover import make_cover_node
-from .nodes.finalize import make_finalize_node, route_after_finalize
+from .nodes.cover import COVER_STAGE
+from .nodes.finalize import make_finalize_node
 from .nodes.gate import gate_outline, route_after_outline_gate
-from .nodes.hooks import make_hooks_node
-from .nodes.outline import make_outline_node
+from .nodes.hooks import HOOKS_STAGE
+from .nodes.outline import OUTLINE_STAGE
 from .nodes.publish import make_publish_node
-from .nodes.qa import make_qa_node, route_after_qa
+from .nodes.qa import make_qa_node
 from .nodes.research import make_research_node
-from .nodes.script import make_script_node
-from .nodes.seo import make_seo_node
+from .nodes.script import SCRIPT_STAGE
+from .nodes.seo import SEO_STAGE
+from .publish import make_publish_episode_tool
+from .qa import route_after_finalize, route_after_qa
+from .stages import make_stage_node
 from .state import PipelineState
-from .tools import make_publish_episode_tool
 
 
 def build_graph(
     *,
-    checkpointer: BaseCheckpointSaver,
+    checkpointer: BaseCheckpointSaver[Any],
     models: Models,
     brief: str,
     brand_voice: str,
     workspace_root: Path,
     thread_id: str,
-):
+) -> CompiledStateGraph[Any, Any, Any, Any]:
     research_agent = build_research_agent(
         model=models.research,
         fact_checker_model=models.fact_checker,
@@ -48,12 +52,15 @@ def build_graph(
 
     graph = StateGraph(PipelineState)
     graph.add_node("research", make_research_node(research_agent))
-    graph.add_node("outline", make_outline_node(models.outline, brand_voice))
+    for stage, model in (
+        (OUTLINE_STAGE, models.outline),
+        (SCRIPT_STAGE, models.script),
+        (HOOKS_STAGE, models.hooks),
+        (COVER_STAGE, models.cover),
+        (SEO_STAGE, models.seo),
+    ):
+        graph.add_node(stage.name, make_stage_node(stage, model, brand_voice))
     graph.add_node("gate_outline", gate_outline)
-    graph.add_node("script", make_script_node(models.script, brand_voice))
-    graph.add_node("hooks", make_hooks_node(models.hooks, brand_voice))
-    graph.add_node("cover", make_cover_node(models.cover, brand_voice))
-    graph.add_node("seo", make_seo_node(models.seo, brand_voice))
     graph.add_node("checks", checks_node)
     graph.add_node("qa", make_qa_node(qa_agent))
     graph.add_node("finalize", make_finalize_node(workspace_root, thread_id))

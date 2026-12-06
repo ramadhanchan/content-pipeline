@@ -24,6 +24,10 @@ _Avoid_: Tone of voice, style guide, persona
 Masukan awal seorang **Episode** berisi topik dan bahan pendukung yang dibawa manusia ke pipeline.
 _Avoid_: Prompt, request, input
 
+**Episode context**:
+Rakitan section bernama (Brief, riset, klaim, angle, Beat, Script, temuan QA) yang diberikan ke model pada satu tahap pipeline.
+_Avoid_: Konteks, input model, prompt gabungan
+
 **Beat**:
 Satu unit struktur **Episode** dengan durasi target dan tujuan naratif, misalnya pembuka, setup, isi, ajakan.
 _Avoid_: Scene, segmen, bagian

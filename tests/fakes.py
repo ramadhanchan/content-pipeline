@@ -1,5 +1,5 @@
+from collections.abc import Iterable
 from dataclasses import dataclass, fields
-from typing import Iterable
 
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage

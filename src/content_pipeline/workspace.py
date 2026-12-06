@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from .qa import blocking_issues
 from .render import issue_lines
 from .state import PipelineState
 
@@ -38,7 +39,7 @@ def render_package(state: PipelineState) -> str:
         ]
     )
 
-    blocking = (state.get("qa") or {}).get("blocking_issues") or []
+    blocking = blocking_issues(state)
     if blocking:
         lines.extend(["", "## Catatan QA"])
         lines.extend(issue_lines(blocking))

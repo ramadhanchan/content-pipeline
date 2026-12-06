@@ -1,14 +1,9 @@
-from typing import Callable
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from ..brandvoice import with_brand_voice
+from ..context import Section
 from ..errors import PipelineError
 from ..prompts import SCRIPT_SYSTEM
-from ..render import beat_lines
+from ..stages import Stage
 from ..state import Beat, BeatScript, PipelineState
-from ..text import as_text, beat_key, decode_object
-from .common import feedback_section, qa_feedback_section
+from ..text import beat_key, decode_object
 
 
 class ScriptOutputError(PipelineError):
@@ -55,33 +50,20 @@ def parse_script_output(content: str, outline: list[Beat]) -> list[BeatScript]:
     return units
 
 
-def _task_text(state: PipelineState) -> str:
-    beats = state.get("outline") or []
-    sections = [
-        f"Angle:\n{state.get('angle', '')}",
-        "Beat:\n" + "\n".join(beat_lines(beats)),
-    ]
-    if state.get("research_notes"):
-        sections.append(f"Catatan riset:\n{state['research_notes']}")
-    feedback = feedback_section(state)
-    if feedback:
-        sections.append(feedback)
-    qa_feedback = qa_feedback_section(state)
-    if qa_feedback:
-        sections.append(qa_feedback)
-    return "\n\n".join(sections)
+def _update(content: str, state: PipelineState) -> dict[str, object]:
+    units = parse_script_output(content, state.get("outline") or [])
+    return {"script": units, "status": "running"}
 
 
-def make_script_node(model, brand_voice: str) -> Callable[[PipelineState], dict]:
-    system_prompt = with_brand_voice(SCRIPT_SYSTEM, brand_voice)
-
-    def script(state: PipelineState) -> dict:
-        response = model.invoke(
-            [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
-        )
-        units = parse_script_output(
-            as_text(response.content), state.get("outline") or []
-        )
-        return {"script": units, "status": "running"}
-
-    return script
+SCRIPT_STAGE = Stage(
+    name="script",
+    system_prompt=SCRIPT_SYSTEM,
+    sections=(
+        Section.ANGLE,
+        Section.BEATS,
+        Section.RESEARCH,
+        Section.OUTLINE_FEEDBACK,
+        Section.QA_FINDINGS,
+    ),
+    update=_update,
+)

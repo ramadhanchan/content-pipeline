@@ -5,7 +5,9 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.checkpoint.sqlite import SqliteSaver
 
 from content_pipeline.brandvoice import BrandVoiceMissing
-from content_pipeline.service import ThreadNotFound, read_thread, start_episode
+from content_pipeline.gates import OutlineGate
+from content_pipeline.service import start_episode
+from content_pipeline.threads import ThreadNotFound, read_thread
 from tests.fakes import outline_answer, research_answer, scripted_models
 
 
@@ -47,8 +49,7 @@ def test_thread_survives_a_fresh_process(settings):
         view = read_thread(checkpointer=reopened, thread_id=run.thread_id)
 
     assert view.state["brief"] == "Brief pertama"
-    assert view.gate is not None
-    assert view.gate["kind"] == "outline"
+    assert isinstance(view.gate, OutlineGate)
 
 
 def test_unknown_thread_is_reported():

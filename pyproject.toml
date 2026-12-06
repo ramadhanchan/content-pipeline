@@ -13,7 +13,12 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest==9.2.0"]
+dev = [
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "pytest==9.2.0",
+    "ruff>=0.17.6",
+]
 
 [build-system]
 requires = ["hatchling"]
@@ -25,3 +30,29 @@ packages = ["src/content_pipeline"]
 [tool.pytest.ini_options]
 pythonpath = ["src", "."]
 testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+check_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_any_generics = true
+ignore_missing_imports = true
+warn_unused_ignores = true
+
+[[tool.mypy.overrides]]
+# LangGraph's add_node overloads reject node callables that return a partial-state dict.
+module = "content_pipeline.graph"
+disable_error_code = ["call-overload", "arg-type"]
+
+[[tool.mypy.overrides]]
+module = "content_pipeline.subagents"
+disable_error_code = ["call-overload"]

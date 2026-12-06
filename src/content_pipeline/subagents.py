@@ -1,10 +1,12 @@
 import json
-from typing import Annotated, TypedDict
+from collections.abc import Callable
+from typing import Annotated, Any, TypedDict
 
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, BaseMessage, SystemMessage
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.message import add_messages
+from langgraph.graph.state import CompiledStateGraph
 
 from .prompts import CLASSIFY_SYSTEM, EXTRACT_SYSTEM
 from .state import CLAIM_STATUSES
@@ -12,10 +14,10 @@ from .text import as_text
 
 
 class FactCheckState(TypedDict):
-    messages: Annotated[list, add_messages]
+    messages: Annotated[list[BaseMessage], add_messages]
 
 
-def _parse_verdicts(content: object) -> list[dict] | None:
+def _parse_verdicts(content: object) -> list[dict[str, Any]] | None:
     try:
         data = json.loads(as_text(content))
     except json.JSONDecodeError:
@@ -23,7 +25,7 @@ def _parse_verdicts(content: object) -> list[dict] | None:
     if not isinstance(data, list) or not data:
         return None
 
-    verdicts = []
+    verdicts: list[dict[str, Any]] = []
     for item in data:
         if isinstance(item, dict) and item.get("status") in CLAIM_STATUSES:
             verdicts.append(
@@ -52,16 +54,20 @@ def _parse_verdicts(content: object) -> list[dict] | None:
     return verdicts
 
 
-def _extract_node(model: BaseChatModel):
-    def extract(state: FactCheckState) -> dict:
+def _extract_node(
+    model: BaseChatModel,
+) -> Callable[[FactCheckState], dict[str, Any]]:
+    def extract(state: FactCheckState) -> dict[str, Any]:
         response = model.invoke([SystemMessage(EXTRACT_SYSTEM), *state["messages"]])
         return {"messages": [response]}
 
     return extract
 
 
-def _classify_node(model: BaseChatModel):
-    def classify(state: FactCheckState) -> dict:
+def _classify_node(
+    model: BaseChatModel,
+) -> Callable[[FactCheckState], dict[str, Any]]:
+    def classify(state: FactCheckState) -> dict[str, Any]:
         response = model.invoke([SystemMessage(CLASSIFY_SYSTEM), *state["messages"]])
         verdicts = _parse_verdicts(response.content)
         if verdicts is None:
@@ -77,7 +83,9 @@ def _classify_node(model: BaseChatModel):
     return classify
 
 
-def build_fact_checker(model: BaseChatModel):
+def build_fact_checker(
+    model: BaseChatModel,
+) -> CompiledStateGraph[Any, Any, Any, Any]:
     graph = StateGraph(FactCheckState)
     graph.add_node("extract", _extract_node(model))
     graph.add_node("classify", _classify_node(model))

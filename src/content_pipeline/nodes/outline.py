@@ -1,14 +1,9 @@
-import json
-from typing import Callable
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from ..brandvoice import with_brand_voice
+from ..context import Section
 from ..errors import PipelineError
 from ..prompts import OUTLINE_SYSTEM
+from ..stages import Stage
 from ..state import Beat, PipelineState
-from ..text import as_text, decode_object
-from .common import feedback_section
+from ..text import decode_object
 
 
 class OutlineOutputError(PipelineError):
@@ -43,31 +38,19 @@ def parse_outline_output(content: str) -> tuple[str, list[Beat]]:
     return angle.strip(), beats
 
 
-def _task_text(state: PipelineState) -> str:
-    sections = [f"Brief:\n{state['brief']}"]
-    if state.get("research_notes"):
-        sections.append(f"Catatan riset:\n{state['research_notes']}")
-    claims = state.get("claims") or []
-    if claims:
-        lines = [
-            f"- [{claim['status']}] {claim['text']} ({claim['note']})"
-            for claim in claims
-        ]
-        sections.append("Klaim:\n" + "\n".join(lines))
-    feedback = feedback_section(state)
-    if feedback:
-        sections.append(feedback)
-    return "\n\n".join(sections)
+def _update(content: str, _state: PipelineState) -> dict[str, object]:
+    angle, beats = parse_outline_output(content)
+    return {"angle": angle, "outline": beats, "status": "awaiting_outline"}
 
 
-def make_outline_node(model, brand_voice: str) -> Callable[[PipelineState], dict]:
-    system_prompt = with_brand_voice(OUTLINE_SYSTEM, brand_voice)
-
-    def outline(state: PipelineState) -> dict:
-        response = model.invoke(
-            [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
-        )
-        angle, beats = parse_outline_output(as_text(response.content))
-        return {"angle": angle, "outline": beats, "status": "awaiting_outline"}
-
-    return outline
+OUTLINE_STAGE = Stage(
+    name="outline",
+    system_prompt=OUTLINE_SYSTEM,
+    sections=(
+        Section.BRIEF,
+        Section.RESEARCH,
+        Section.CLAIMS,
+        Section.OUTLINE_FEEDBACK,
+    ),
+    update=_update,
+)

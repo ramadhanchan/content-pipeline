@@ -1,12 +1,9 @@
-from typing import Callable
-
-from langchain_core.messages import HumanMessage, SystemMessage
-
-from ..brandvoice import with_brand_voice
+from ..context import Section
 from ..errors import PipelineError
 from ..prompts import SEO_SYSTEM
+from ..stages import Stage
 from ..state import PipelineState
-from ..text import as_text, decode_object
+from ..text import decode_object
 
 SEO_FIELDS = ("title", "caption", "hashtags")
 
@@ -15,7 +12,7 @@ class SeoOutputError(PipelineError):
     pass
 
 
-def parse_seo_output(content: str) -> dict:
+def parse_seo_output(content: str) -> dict[str, object]:
     data = decode_object(content, error=SeoOutputError, label="seo")
 
     for field in ("title", "caption"):
@@ -30,27 +27,19 @@ def parse_seo_output(content: str) -> dict:
             raise SeoOutputError("Setiap hashtag harus berupa teks tidak kosong.")
 
     return {
-        "title": data["title"].strip(),
-        "caption": data["caption"].strip(),
+        "title": str(data["title"]).strip(),
+        "caption": str(data["caption"]).strip(),
         "hashtags": [hashtag.strip() for hashtag in hashtags],
     }
 
 
-def _task_text(state: PipelineState) -> str:
-    hooks = state.get("hooks") or []
-    return (
-        f"Angle:\n{state.get('angle', '')}\n\n"
-        f"Hook:\n" + "\n".join(f"- {hook}" for hook in hooks)
-    )
+def _update(content: str, _state: PipelineState) -> dict[str, object]:
+    return {"seo": parse_seo_output(content)}
 
 
-def make_seo_node(model, brand_voice: str) -> Callable[[PipelineState], dict]:
-    system_prompt = with_brand_voice(SEO_SYSTEM, brand_voice)
-
-    def seo(state: PipelineState) -> dict:
-        response = model.invoke(
-            [SystemMessage(system_prompt), HumanMessage(_task_text(state))]
-        )
-        return {"seo": parse_seo_output(as_text(response.content))}
-
-    return seo
+SEO_STAGE = Stage(
+    name="seo",
+    system_prompt=SEO_SYSTEM,
+    sections=(Section.ANGLE, Section.HOOKS),
+    update=_update,
+)

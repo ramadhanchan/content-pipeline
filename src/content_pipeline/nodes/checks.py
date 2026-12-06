@@ -1,13 +1,8 @@
-from ..checks import CHECK_CODES, check_episode
+from ..checks import check_episode
+from ..qa import merge_deterministic
 from ..state import PipelineState
 
 
-def checks_node(state: PipelineState) -> dict:
+def checks_node(state: PipelineState) -> dict[str, object]:
     issues = check_episode(outline=state["outline"], seo=state["seo"])
-
-    qa = dict(state.get("qa") or {})
-    previous = qa.get("blocking_issues") or []
-    qa["blocking_issues"] = [
-        issue for issue in previous if issue.get("code") not in CHECK_CODES
-    ] + issues
-    return {"qa": qa}
+    return {"qa": merge_deterministic(state, issues)}
