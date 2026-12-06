@@ -1,6 +1,6 @@
 # Spec: content-pipeline
 
-Status: ready-for-agent
+Status: done
 
 Pipeline produksi konten short-form (TikTok, niche AI tools & tutorial) yang dijalankan dari CLI lokal: satu **Episode** = satu **Thread** = satu run, dengan dua **Gate** manusia dan laporan QA yang menentukan rute.
 

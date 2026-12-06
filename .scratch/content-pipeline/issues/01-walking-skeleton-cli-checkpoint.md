@@ -4,12 +4,16 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Dependency terpasang dengan pin exact dari manifest (tidak ada upgrade tersembunyi), berjalan di Python 3.11+
-- [ ] `.env.example` mencantumkan dua variabel spec model dan nama variabel kredensial; tanpa kredensial, perintah gagal cepat dengan pesan jelas, bukan traceback
-- [ ] `run --topic` mengembalikan id Thread dan `show` membaca Thread yang sama setelah proses sebelumnya berhenti
-- [ ] Checkpoint tersimpan persisten di dalam repo; tidak ada state yang hanya hidup di memori
-- [ ] Brand voice dibaca dari file saat graph dibangun dan tersedia untuk disuntikkan ke prompt node
-- [ ] Test berjalan lewat seam aplikasi dengan checkpointer in-memory dan model palsu, tanpa jaringan
+- [x] Dependency terpasang dengan pin exact dari manifest (tidak ada upgrade tersembunyi), berjalan di Python 3.11+
+- [x] `.env.example` mencantumkan dua variabel spec model dan nama variabel kredensial; tanpa kredensial, perintah gagal cepat dengan pesan jelas, bukan traceback
+- [x] `run --topic` mengembalikan id Thread dan `show` membaca Thread yang sama setelah proses sebelumnya berhenti
+- [x] Checkpoint tersimpan persisten di dalam repo; tidak ada state yang hanya hidup di memori
+- [x] Brand voice dibaca dari file saat graph dibangun dan tersedia untuk disuntikkan ke prompt node
+- [x] Test berjalan lewat seam aplikasi dengan checkpointer in-memory dan model palsu, tanpa jaringan
+
+## Comments
+
+- 2026-12-06: diverifikasi terhadap kode dan test yang ada; semua kriteria terpenuhi. Status diubah ke `done`.
 
