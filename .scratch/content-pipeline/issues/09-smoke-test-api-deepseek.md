@@ -33,3 +33,9 @@ Dijalankan 2026-12-02 terhadap model asli.
 - Temuan yang diperbaiki: model menyalin durasi ke label Beat (`Hook (3s)`); prompt kini memisahkan label dari durasi dan parser menoleransi sufiks durasi.
 - Keputusan: thinking dibiarkan menyala; mematikannya untuk tier murah dicatat di spec sebagai optimisasi lanjutan.
 
+### Ulangan setelah refactor (2026-12-06)
+
+- `--deep` lolos 8/8 node: `research`, `outline`, `script`, `hooks`, `cover`, `seo`, `checks`, `qa`.
+- `--publish` lolos dan menulis `publish/episode.md`.
+- Thinking mode tetap menyala di kedua tier; tidak ada keputusan yang berubah.
+
