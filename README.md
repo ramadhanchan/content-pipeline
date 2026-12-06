@@ -1,85 +1,94 @@
 # content-pipeline
 
-Pipeline produksi konten short-form yang dijalankan dari CLI lokal. Satu **Episode** = satu **Thread** = satu run: model mengerjakan bagian yang butuh penalaran, sedangkan kode memegang urutan, batas retry, dan titik persetujuan manusia.
+Pipeline produksi konten short-form yang dijalankan sebagai graph deterministik dari CLI lokal. Satu **Episode** = satu **Thread** = satu run: model mengerjakan bagian yang butuh penalaran, sedangkan kode memegang urutan, percabangan, batas retry, dan titik persetujuan manusia.
 
-## Instalasi
+## Masalah yang diselesaikan
 
-Prasyarat: Python 3.11+ dan [uv](https://docs.astral.sh/uv/).
+Produksi satu video pendek menuntut delapan langkah yang saling bergantung: riset, penentuan angle, penulisan script, varian hook, cover, caption/SEO, QA, dan publish. Kalau dikerjakan manual, hasilnya tersebar di antara tool chat, tidak tersimpan per video, dan keputusan editorial maupun keputusan berisiko tidak punya titik henti yang jelas.
 
-```bash
-uv sync
-cp .env.example .env
-```
+Pipeline ini membuat langkah-langkah itu eksplisit dan tersimpan per **Thread**, sehingga satu Episode bisa ditinggal, dilanjutkan, dan ditinjau ulang tanpa mengulang pekerjaan.
 
-Isi `DEEPSEEK_API_KEY` di `.env`. Kredensial hanya dibaca dari environment dan tidak pernah ditanam di repo.
+## Alur
 
-## Mengganti model atau provider
+`research` → `outline` → **Gate outline** → `script` → `hooks` → `cover` → `seo` → `checks` → `qa` → `finalize` → **Gate publish** → `publish`
 
-`PIPELINE_MODEL` (tier default) dan `PIPELINE_MODEL_STRONG` (tier strong) memakai format `provider:model`. Untuk pindah provider, ganti kedua nilai, isi kredensial provider tersebut, lalu tambahkan paket provider LangChain yang sesuai. Tidak ada cabang kode per provider.
+- **research** — Deep Agent membaca **Brief**, menyusun catatan riset, dan menandai setiap **Claim** sebagai didukung, perlu verifikasi, atau bertentangan.
+- **outline** — panggilan model terstruktur memilih satu angle dan menyusun **Beat** beserta durasi target.
+- **Gate outline** — manusia menyetujui, mengedit dengan catatan, atau menolak proposal. Jumlah putaran edit dibatasi.
+- **script**, **hooks**, **cover**, **seo** — panggilan model terstruktur yang mengisi **Script** per Beat, tiga varian hook, prompt cover, dan caption/SEO.
+- **checks** — kode murni memeriksa durasi total, panjang caption, dan jumlah hashtag; pelanggaran menjadi temuan blocking.
+- **qa** — Deep Agent memeriksa klaim faktual dan gaya, dengan satu putaran perbaikan. Kalau blocking tetap ada, Episode berakhir `needs_revision` tetapi **Paket** tetap diekspor.
+- **finalize** — menggabungkan revisi dan mengekspor Paket markdown.
+- **Gate publish** — manusia menyetujui, mengedit argumen, atau menolak satu tool publish yang berdampak.
+- **publish** — menulis berkas publish dummy di dalam workspace; tidak menyentuh platform sungguhan.
 
-Brand voice dibaca dari `brand/voice.md` saat graph dibangun. Ubah berkas itu untuk mengganti gaya penulisan lintas Episode.
+## Pembagian peran
 
-## Menjalankan
+`StateGraph` memegang urutan, percabangan, retry, dan Gate. Model tidak pernah memutuskan rute. Harness dipilih seperlunya:
 
-Contoh di bawah memakai data dummy di `examples/`:
+- `create_deep_agent` hanya untuk `research` dan `qa`, karena keduanya butuh perencanaan dan delegasi ke subagent.
+- Stage teks (`outline`, `script`, `hooks`, `cover`, `seo`) memakai panggilan model terstruktur lewat satu `Stage` spec; bukan agent otonom.
+- `publish` memakai `create_agent` karena hanya menjalankan satu tool berdampak dengan persetujuan manusia.
 
-```bash
-uv run --env-file .env python -m content_pipeline run \
-  --topic "Alur transkrip rapat dengan alat AI" \
-  --brief examples/brief.md
-```
+Komposisi dua arah diwujudkan lewat `fact_checker`: Deep Agent memanggil subgraph LangGraph dua langkah (`extract` → `classify`) sebagai subagent, sementara node graph sendiri berisi Deep Agent.
 
-Perintah mencetak id Thread dan berhenti di gate outline. Lihat status dan payload gate dengan:
+## Agent dan subagent
 
-```bash
-uv run --env-file .env python -m content_pipeline show --thread <thread-id>
-```
+- `research` — Deep Agent dengan tool `read_brief` dan subagent `fact_checker`.
+- `qa` — Deep Agent dengan subagent `fact_checker` dan `style_editor`.
+- `publish` — agent kecil dengan satu tool `publish_episode` dan middleware human-in-the-loop.
+- `fact_checker` — subgraph LangGraph yang mengekstrak klaim lalu mengklasifikasikannya.
+- `style_editor` — subagent deklaratif berisi prompt gaya dan model strong, tanpa tool.
 
-Jawab gate outline:
+## State dan persistensi
 
-```bash
-uv run --env-file .env python -m content_pipeline resume \
-  --thread <thread-id> --decision approve
-```
+`PipelineState` adalah sumber kebenaran dan di-checkpoint per Thread dengan `SqliteSaver`. Disk hanya menyimpan checkpoint, `package.md` hasil `finalize`, dan `publish/episode.md` hasil publish; tidak ada node yang membaca kembali berkas ekspor ke dalam state.
 
-Gate outline menerima `approve`, `edit` (sertakan `--feedback "..."`), dan `reject`. Setelah Paket diekspor, gate publish muncul dengan tool yang akan dijalankan. Keputusan `edit` di gate publish memakai berkas JSON:
+Data transien seperti prompt terakit dan pesan model mentah tidak masuk state. **Brand voice** dibaca dari `brand/voice.md` saat graph dibangun, disuntikkan ke prompt, dan tidak pernah ditulis oleh kode maupun agent.
 
-```bash
-uv run --env-file .env python -m content_pipeline resume \
-  --thread <thread-id> --decision edit --args-file examples/publish-args.json
-```
+## Rute dan status
 
-`reject` tidak menulis apa pun. `resume` pada Thread yang sudah selesai tidak memanggil graph dan keluar dengan kode 0. Jika proses gagal di tengah run, jalankan `resume` lagi untuk mengulang node yang gagal dari checkpoint terakhir.
+Status yang mungkin: `running`, `awaiting_outline`, `awaiting_publish`, `published`, `publish_rejected`, `rejected`, `needs_revision`.
 
-## Berkas yang dihasilkan
+- Gate outline: `approve` lanjut ke script; `edit` kembali ke outline selama batas edit belum tercapai; `reject` mengakhiri Episode tanpa efek samping.
+- QA: blocking dan retry belum terpakai → script ditulis ulang dengan temuan QA; blocking setelah retry → finalize dengan `needs_revision`; tanpa blocking → finalize lalu Gate publish.
+- Resume pada Thread yang sudah terminal tidak memanggil graph dan tidak menulis ulang apa pun.
 
-- `.data/checkpoints.sqlite` — checkpoint Thread.
-- `.data/workspaces/<thread-id>/package.md` — Paket yang bisa dibaca manusia.
-- `.data/workspaces/<thread-id>/publish/episode.md` — berkas publish dummy.
+## Kosakata domain
 
-## Test
+Istilah kanonik ada di `GLOSSARY.md`: **Episode**, **Thread**, **Gate**, **Brand voice**, **Brief**, **Beat**, **Script**, **Claim**, **Cover**, **Episode context**, dan **Paket**. Kode, output, dan dokumentasi memakai istilah yang sama.
 
-```bash
-uv run pytest
-scripts/check.sh
-```
+## Struktur modul
 
-`scripts/check.sh` menjalankan ruff, mypy, dan pytest sekaligus; pre-commit hook memanggil script yang sama. Test memakai model palsu, sehingga tidak ada panggilan API berbayar.
+- `graph.py` — orkestrasi node dan rute.
+- `agents.py` — pembangun agent dan `ask_agent` untuk invariant Thread terisolasi.
+- `subagents.py` — subgraph `fact_checker`.
+- `stages.py` — `Stage` spec dan `make_stage_node` untuk stage teks.
+- `context.py` — perakit **Episode context** dari section bernama.
+- `gates.py`, `qa.py` — logika domain Gate dan siklus QA.
+- `publish.py` — kontrak tool publish, validasi argumen, dan pembacaan outcome.
+- `threads.py` — pembacaan Thread dan payload Gate dari checkpoint.
+- `nodes/` — wiring tiap node.
+- `workspace.py` — ekspor Paket markdown.
+- `cli.py` — antarmuka `run`, `show`, dan `resume`.
 
-## Smoke test API asli
+## Status dan verifikasi
 
-Memakai kredit API. Jalankan setelah `.env` berisi kredensial. Cetak rencana dulu tanpa memanggil API:
+Versi v1 selesai. Seluruh test berjalan dengan model palsu (tanpa panggilan API berbayar), dan `scripts/check.sh` menjalankan ruff, mypy, serta pytest. Smoke test terhadap API DeepSeek asli sudah dijalankan ulang setelah refactor: seluruh node terstruktur dan kedua Deep Agent lolos, begitu pula node publish.
 
-```bash
-uv run --env-file .env python scripts/smoke_deepseek.py --dry-run
-```
+Keputusan arsitektur yang sulit dibalik dicatat di `docs/adr/`:
 
-Script tidak memanggil API tanpa `--yes`:
+- `0001` — batas harness per node,
+- `0002` — state sebagai sumber kebenaran dan disk hanya ekspor,
+- `0003` — brand voice sebagai berkas read-only milik manusia.
 
-```bash
-uv run --env-file .env python scripts/smoke_deepseek.py --yes
-uv run --env-file .env python scripts/smoke_deepseek.py --deep --probe-thinking --yes
-uv run --env-file .env python scripts/smoke_deepseek.py --publish --yes
-```
+## Di luar scope
 
-`--deep` menambah Deep Agent `research` dan `qa`; `--probe-thinking` membandingkan `seo` dengan thinking dimatikan; `--publish` hanya menguji node publish lewat persetujuan otomatis. Tanpa `--yes`, script keluar dengan kode 2 sebelum panggilan pertama.
+Publish ke platform nyata, UI/web server, pencarian web atau API tren, eksekusi node paralel, percabangan per platform, memori lintas Episode yang bisa ditulis agent, multi-tenant, dan pruning Thread otomatis.
+
+## Dokumentasi
+
+- Spesifikasi dan keputusan implementasi: `.scratch/content-pipeline/spec.md`
+- ADR: `docs/adr/`
+- Kosakata domain: `GLOSSARY.md`
+- Perilaku LangGraph/DeepAgents yang tidak terbaca dari API: `docs/agents/langgraph-internals.md`
